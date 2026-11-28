@@ -1,9 +1,9 @@
 {
   "name": "hotel-luxor",
-  "version": "0.1.0",
-  "description": "Primera versión del sistema de gestión hotelera del Hotel Luxor",
+  "version": "1.0.0",
+  "description": "Primera version del sistema de gestion hotelera del hotel Luxor",
   "type": "module",
-  "engines": { "node": ">=22.13.0" },
+  "engines": { "node": ">=22.5" },
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test \"test/*.test.js\""

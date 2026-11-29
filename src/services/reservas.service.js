@@ -1,12 +1,24 @@
 import { tx } from '../db.js';
 import { bad, conflict, notFound } from '../errors.js';
-import { esFecha, salidaEf, SAL_EF, req } from './helpers.js';
+import { esFecha, salidaEf, SAL_EF, req, noches } from './helpers.js';
 
 export function createReservasService(db, { get, all, log, conSaldo }) {
   const reservas = {
-    listar: ({ estado } = {}) => (estado
-      ? all('SELECT * FROM reservas WHERE estado=? ORDER BY entrada', estado)
-      : all('SELECT * FROM reservas ORDER BY entrada DESC')).map(conSaldo),
+    listar({ estado } = {}) {
+      const filtro = estado ? 'WHERE r.estado=?' : '';
+      const orden = estado ? 'r.entrada' : 'r.entrada DESC';
+      const filas = all(`SELECT r.*, h.precio AS precio_habitacion,
+        COALESCE(p.pagado, 0) AS pagado
+        FROM reservas r
+        JOIN habitaciones h ON h.id=r.habitacion_id
+        LEFT JOIN (SELECT reserva_id, SUM(monto) AS pagado FROM pagos GROUP BY reserva_id) p
+          ON p.reserva_id=r.id
+        ${filtro} ORDER BY ${orden}`, ...(estado ? [estado] : []));
+      return filas.map(({ precio_habitacion, pagado, ...r }) => {
+        const total = noches(r.entrada, r.salida) * precio_habitacion;
+        return { ...r, total, pagado, saldo: total - pagado };
+      });
+    },
     obtener(id) {
       const r = get('SELECT * FROM reservas WHERE id=?', id);
       if (!r) throw notFound('Reserva no encontrada');

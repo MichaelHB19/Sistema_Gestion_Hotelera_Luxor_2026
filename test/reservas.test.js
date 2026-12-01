@@ -8,8 +8,8 @@ after(() => env.srv.close());
 
 test('flujo completo: huésped, reserva, solapamiento, check-in, check-out e historial', async () => {
   const t = env.tk.rec;
-  const h = (await env.call('POST', 'huespedes', { nombres: 'Ana Prueba', documento: '11111111' }, t)).d;
-  assert.equal((await env.call('POST', 'huespedes', { nombres: 'X', documento: '11111111' }, t)).s, 409);
+  const h = (await env.call('POST', 'huespedes', { nombres: 'Ana Prueba', documento: '11111111', tipo_documento: 'dni' }, t)).d;
+  assert.equal((await env.call('POST', 'huespedes', { nombres: 'X', documento: '11111111', tipo_documento: 'dni' }, t)).s, 409);
 
   const r = (await env.call('POST', 'reservas', { huesped_id: h.id, habitacion_id: 1, entrada: '2030-01-10', salida: '2030-01-12' }, t)).d;
   assert.equal(r.total, 120);
@@ -33,7 +33,7 @@ test('flujo completo: huésped, reserva, solapamiento, check-in, check-out e his
 
 test('estadía por horas y filtro de habitaciones libres', async () => {
   const t = env.tk.rec;
-  const h = (await env.call('POST', 'huespedes', { nombres: 'Cris', documento: '33333333' }, t)).d;
+  const h = (await env.call('POST', 'huespedes', { nombres: 'Cris', documento: '33333333', tipo_documento: 'dni' }, t)).d;
   const r = (await env.call('POST', 'reservas', { huesped_id: h.id, habitacion_id: 2, entrada: '2032-02-02', salida: '2032-02-02', tipo_estadia: 'horas', num_huespedes: 2 }, t)).d;
   assert.equal(r.total, 60);
 

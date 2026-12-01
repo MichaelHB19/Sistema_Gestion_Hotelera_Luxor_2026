@@ -1,7 +1,11 @@
-import { $, api, esRecep, esc, msg, table, form, state } from '../api.js';
+import { $, api, esRecep, esc, msg, table, form, state, tiposDocumento } from '../api.js';
+
+const opcionesDocumento = Object.entries(tiposDocumento)
+  .map(([tipo, etiqueta]) => `<option value="${tipo}">${esc(etiqueta)}</option>`).join('');
 
 const tablaH = hs => table([
   ['Nombres', r => esc(r.nombres)],
+  ['Tipo de documento', r => esc(tiposDocumento[r.tipo_documento] ?? 'Sin tipo registrado')],
   ['Documento de Identidad', r => esc(r.documento)],
   ['Departamento', r => esc(r.procedencia)],
   ['Contacto', r => esc(r.contacto)],
@@ -14,6 +18,8 @@ export async function renderHuespedes(el) {
   el.innerHTML = `<div class="card"><h2>Huéspedes</h2>
     ${esRecep() ? `<div>
       <input id="nombres" placeholder="Nombres">
+      <label for="tipo_documento">Tipo de documento</label>
+      <select id="tipo_documento"><option value="">Seleccionar</option>${opcionesDocumento}</select>
       <input id="documento" placeholder="Documento de Identidad">
       <input id="procedencia" placeholder="Departamento">
       <input id="contacto" placeholder="Contacto">
@@ -21,17 +27,20 @@ export async function renderHuespedes(el) {
     </div>` : ''}
     <div>
       <input id="busca" placeholder="Buscar por documento de identidad">
+      <label for="busca-tipo-documento">Tipo de documento</label>
+      <select id="busca-tipo-documento"><option value="">Todos</option>${opcionesDocumento}</select>
       <button class="sec" id="btn-buscar-huesped">Buscar</button>
     </div>
     <div id="lista">${tablaH(huespedes)}</div>
   </div><div id="edicion-huesped"></div><div id="hist"></div>`;
 
   const buscador = el.querySelector('#busca');
+  const filtroTipo = el.querySelector('#busca-tipo-documento');
   const lista = el.querySelector('#lista');
   const panel = el.querySelector('#edicion-huesped');
   const buscar = async () => {
-    const v = buscador.value;
-    huespedes = await api('GET', 'huespedes?documento=' + encodeURIComponent(v));
+    const criterios = new URLSearchParams({ documento: buscador.value, tipo_documento: filtroTipo.value });
+    huespedes = await api('GET', `huespedes?${criterios}`);
     lista.innerHTML = tablaH(huespedes);
   };
 
@@ -39,6 +48,7 @@ export async function renderHuespedes(el) {
     panel.innerHTML = `<form id="form-editar-huesped" class="card" aria-labelledby="titulo-editar-huesped">
       <h3 id="titulo-editar-huesped">Editar huésped</h3>
       <div class="form-row">
+        <div class="field"><label for="editar-tipo-documento">Tipo de documento</label><input id="editar-tipo-documento" value="${esc(tiposDocumento[huesped.tipo_documento] ?? 'Sin tipo registrado')}" readonly></div>
         <div class="field"><label for="editar-documento">Documento de identidad</label><input id="editar-documento" value="${esc(huesped.documento)}" readonly></div>
         <div class="field"><label for="editar-nombres">Nombres</label><input id="editar-nombres" name="nombres" value="${esc(huesped.nombres)}" required></div>
         <div class="field"><label for="editar-procedencia">Departamento</label><input id="editar-procedencia" name="procedencia" value="${esc(huesped.procedencia)}"></div>
@@ -77,7 +87,7 @@ export async function renderHuespedes(el) {
   };
 
   $('#btn-crear-huesped')?.addEventListener('click', async () => {
-    await api('POST', 'huespedes', form(['nombres', 'documento', 'procedencia', 'contacto']));
+    await api('POST', 'huespedes', form(['nombres', 'tipo_documento', 'documento', 'procedencia', 'contacto']));
     msg('Guardado');
     state.onRefresh();
   });

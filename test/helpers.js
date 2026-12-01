@@ -1,8 +1,7 @@
 import { openDb, seed } from '../src/db.js';
 import { createApp } from '../src/server.js';
 
-export async function crearEntornoPrueba() {
-  const db = openDb(':memory:');
+export async function crearEntornoPrueba(db = openDb(':memory:')) {
   seed(db);
   const srv = createApp(db);
   await new Promise(r => srv.listen(0, r));

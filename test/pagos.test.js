@@ -8,7 +8,7 @@ after(() => env.srv.close());
 
 test('valida medios de pago, límite de saldo, anulación y bloqueo de mantenimiento', async () => {
   const t = env.tk.rec;
-  const h = (await env.call('POST', 'huespedes', { nombres: 'Beto', documento: '22222222' }, t)).d;
+  const h = (await env.call('POST', 'huespedes', { nombres: 'Beto', documento: '22222222', tipo_documento: 'dni' }, t)).d;
   const r = (await env.call('POST', 'reservas', { huesped_id: h.id, habitacion_id: 3, entrada: '2031-05-01', salida: '2031-05-03', origen: 'booking', comision: 10 }, t)).d;
 
   // Validaciones de medio y saldo

@@ -9,6 +9,12 @@ export const state = {
 
 export const esRecep = () => state.rol === 'recepcionista';
 
+export const tiposDocumento = {
+  dni: 'DNI',
+  pasaporte: 'Pasaporte',
+  carne_extranjeria: 'Carné de extranjería',
+};
+
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[c]));

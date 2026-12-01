@@ -1,4 +1,4 @@
-import { $, api, esRecep, esc, money, msg, table, form, state } from '../api.js';
+import { $, api, esRecep, esc, money, msg, table, form, state, tiposDocumento } from '../api.js';
 
 let pagoId = null;
 let pagoMedio = 'efectivo';
@@ -80,7 +80,7 @@ export async function renderReservas(el) {
 
   el.innerHTML = `${esRecep() ? `<div class="card"><h2>Nueva reserva</h2>
     <div class="form-row">
-      <div class="field"><label for="huesped_id">Huésped</label><select id="huesped_id">${hs.map(h => `<option value="${h.id}">${esc(h.nombres)} (${esc(h.documento)})</option>`).join('')}</select></div>
+      <div class="field"><label for="huesped_id">Huésped</label><select id="huesped_id">${hs.map(h => `<option value="${h.id}">${esc(h.nombres)} (${esc(tiposDocumento[h.tipo_documento] ?? 'Documento')} ${esc(h.documento)})</option>`).join('')}</select></div>
       <div class="field"><label for="habitacion_id">Habitación</label><select id="habitacion_id">${hb.map(h => `<option value="${h.id}">${esc(h.numero)} ${esc(h.tipo)} ${money(h.precio)}</option>`).join('')}</select></div>
       <div class="field"><label for="entrada">Entrada</label><input id="entrada" type="date"></div>
       <div class="field"><label for="salida">Salida</label><input id="salida" type="date"></div>

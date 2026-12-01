@@ -1,11 +1,42 @@
+import { tx } from './connection.js';
+
+const HUESPEDES = `(
+  id INTEGER PRIMARY KEY, nombres TEXT NOT NULL, documento TEXT NOT NULL COLLATE NOCASE,
+  procedencia TEXT, contacto TEXT,
+  tipo_documento TEXT CHECK (tipo_documento IN ('dni','pasaporte','carne_extranjeria')),
+  UNIQUE (tipo_documento, documento)
+)`;
+
+function migrarIdentificacionHuespedes(db) {
+  const tipo = db.prepare("SELECT 1 FROM pragma_table_info('huespedes') WHERE name='tipo_documento'");
+  if (tipo.get()) return;
+
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    tx(db, () => {
+      if (tipo.get()) return;
+      db.exec(`
+        CREATE TABLE huespedes_migracion ${HUESPEDES};
+        INSERT INTO huespedes_migracion (id,nombres,documento,procedencia,contacto)
+          SELECT id,nombres,documento,procedencia,contacto FROM huespedes;
+        DROP TABLE huespedes;
+        ALTER TABLE huespedes_migracion RENAME TO huespedes;
+      `);
+      if (db.prepare('PRAGMA foreign_key_check').get()) {
+        throw new Error('La migración de huéspedes no conserva las referencias');
+      }
+    });
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+}
+
 export function initSchema(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS usuarios (
       id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, usuario TEXT NOT NULL UNIQUE,
       hash TEXT NOT NULL, rol TEXT NOT NULL CHECK (rol IN ('administrador','recepcionista')));
-    CREATE TABLE IF NOT EXISTS huespedes (
-      id INTEGER PRIMARY KEY, nombres TEXT NOT NULL, documento TEXT NOT NULL UNIQUE,
-      procedencia TEXT, contacto TEXT);
+    CREATE TABLE IF NOT EXISTS huespedes ${HUESPEDES};
     CREATE TABLE IF NOT EXISTS habitaciones (
       id INTEGER PRIMARY KEY, numero TEXT NOT NULL UNIQUE,
       tipo TEXT NOT NULL CHECK (tipo IN ('matrimonial','doble','triple','familiar')),
@@ -41,4 +72,5 @@ export function initSchema(db) {
     CREATE INDEX IF NOT EXISTS ix_reservas_hab ON reservas(habitacion_id, estado, entrada, salida);
     CREATE INDEX IF NOT EXISTS ix_pagos_reserva ON pagos(reserva_id);
   `);
+  migrarIdentificacionHuespedes(db);
 }

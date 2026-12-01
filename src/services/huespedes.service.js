@@ -1,33 +1,61 @@
 import { bad, conflict, notFound } from '../errors.js';
-import { DIA, req } from './helpers.js';
+import { tx } from '../db/connection.js';
+import { DIA } from './helpers.js';
+
+const TIPOS_DOCUMENTO = ['dni', 'pasaporte', 'carne_extranjeria'];
+
+function validarNombres(valor) {
+  const nombres = typeof valor === 'string' ? valor.trim() : '';
+  if (!/^\p{L}[\p{L}\p{M} ]*$/u.test(nombres)) {
+    throw bad('Los nombres deben contener solo letras y espacios');
+  }
+  return nombres;
+}
 
 export function createHuespedesService(db, { get, all, log }) {
   return {
-    listar: ({ documento } = {}) => documento
-      ? all('SELECT * FROM huespedes WHERE documento LIKE ? ORDER BY nombres LIMIT 10', `${documento}%`)
-      : all('SELECT * FROM huespedes ORDER BY nombres'),
-    crear(d, u) {
-      req(d, 'nombres', 'documento');
-      if (get('SELECT 1 FROM huespedes WHERE documento=?', d.documento)) {
-        throw conflict('Ya existe un huésped con ese documento');
+    listar({ documento, tipo_documento } = {}) {
+      const filtros = [];
+      const valores = [];
+      if (tipo_documento) {
+        if (!TIPOS_DOCUMENTO.includes(tipo_documento)) throw bad('Tipo de documento inválido');
+        filtros.push('tipo_documento=?');
+        valores.push(tipo_documento);
       }
-      const r = db.prepare('INSERT INTO huespedes (nombres,documento,procedencia,contacto) VALUES (?,?,?,?)')
-        .run(d.nombres, d.documento, d.procedencia ?? null, d.contacto ?? null);
-      log(u.usuario, 'huesped.crear', d.documento);
-      return get('SELECT * FROM huespedes WHERE id=?', r.lastInsertRowid);
+      if (documento) {
+        filtros.push("documento LIKE ? ESCAPE '!'");
+        valores.push(`${String(documento).replace(/[!%_]/g, '!$&')}%`);
+      }
+      const donde = filtros.length ? ` WHERE ${filtros.join(' AND ')}` : '';
+      const limite = documento ? ' LIMIT 10' : '';
+      return all(`SELECT * FROM huespedes${donde} ORDER BY nombres${limite}`, ...valores);
+    },
+    crear(d, u) {
+      const tipo = d?.tipo_documento;
+      if (!TIPOS_DOCUMENTO.includes(tipo)) throw bad('Selecciona un tipo de documento válido');
+      const numero = typeof d.documento === 'string' ? d.documento.trim() : '';
+      const formato = tipo === 'dni' ? /^\d{8}$/ : /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+      if (!formato.test(numero)) {
+        throw bad(tipo === 'dni' ? 'El DNI debe tener 8 dígitos' : 'Número de documento inválido');
+      }
+      const documento = numero.toUpperCase();
+      const nombres = validarNombres(d.nombres);
+      return tx(db, () => {
+        const existente = get('SELECT 1 FROM huespedes WHERE documento=? AND (tipo_documento=? OR tipo_documento IS NULL)',
+          documento, tipo);
+        if (existente) throw conflict('Ya existe un huésped con ese documento');
+        const r = db.prepare('INSERT INTO huespedes (nombres,documento,procedencia,contacto,tipo_documento) VALUES (?,?,?,?,?)')
+          .run(nombres, documento, d.procedencia ?? null, d.contacto ?? null, tipo);
+        log(u.usuario, 'huesped.crear', documento);
+        return get('SELECT * FROM huespedes WHERE id=?', r.lastInsertRowid);
+      });
     },
     editar(id, d, u) {
       const h = get('SELECT * FROM huespedes WHERE id=?', id);
       if (!h) throw notFound('Huésped no encontrado');
       if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('Datos del huésped inválidos');
       const n = { ...h, ...d };
-      if (Object.hasOwn(d, 'nombres')) {
-        const nombres = typeof d.nombres === 'string' ? d.nombres.trim() : '';
-        if (!/^\p{L}[\p{L}\p{M} ]*$/u.test(nombres)) {
-          throw bad('Los nombres deben contener solo letras y espacios');
-        }
-        n.nombres = nombres;
-      }
+      if (Object.hasOwn(d, 'nombres')) n.nombres = validarNombres(d.nombres);
       db.prepare('UPDATE huespedes SET nombres=?,procedencia=?,contacto=? WHERE id=?')
         .run(n.nombres, n.procedencia, n.contacto, id);
       log(u.usuario, 'huesped.editar', String(id));

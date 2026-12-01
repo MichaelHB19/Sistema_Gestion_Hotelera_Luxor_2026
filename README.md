@@ -133,7 +133,7 @@ La API responde en JSON. Tras iniciar sesión en `POST /api/login`, las solicitu
 **`src/services.js`** construye los servicios y sus dependencias compartidas:
 
 - **`auth.service.js`**: Autenticación, creación de tokens, consulta de sesiones y cierre de sesión.
-- **`huespedes.service.js`**: Registro, búsqueda por documento, actualización de datos e historial de reservas.
+- **`huespedes.service.js`**: Registro, búsqueda por tipo y número de documento, actualización de datos e historial de reservas.
 - **`habitaciones.service.js`**: Consulta, creación, edición, disponibilidad y control de mantenimiento.
 - **`reservas.service.js`**: Creación, consulta, confirmación y cancelación de reservas, cálculo de importes y validación de solapamientos.
 - **`estancias.service.js`**: Check-in y check-out, con registro de las horas reales y actualización del estado de la habitación.
@@ -160,7 +160,8 @@ La API responde en JSON. Tras iniciar sesión en `POST /api/login`, las solicitu
 
 Reglas principales de la versión actual:
 
-- Un documento de huésped debe ser único y permanece sin cambios al editar sus datos.
+- El registro exige tipo y número de documento. El DNI usa ocho dígitos. El pasaporte y el carné de extranjería admiten letras y números, con guiones entre grupos. La clave es única por tipo y número y se muestra en solo lectura al editar.
+- Al abrir una base anterior se conservan los huéspedes, sus documentos y sus reservas. Los huéspedes que carecen de tipo aparecen como **Sin tipo registrado** y bloquean un alta con el mismo número.
 - En **Huéspedes → Editar**, recepción actualiza nombres, departamento y contacto. El nombre admite letras y espacios.
 - Las reservas pendientes o confirmadas bloquean las fechas de la habitación para evitar solapamientos.
 - Las estadías por horas usan la misma fecha de entrada y salida y se facturan como una unidad de la tarifa de la habitación.
@@ -170,6 +171,8 @@ Reglas principales de la versión actual:
 - El importe de un pago debe ser positivo y no superar el saldo de la reserva.
 - Un pago solo puede eliminarse si la reserva está pendiente o cancelada; la operación queda registrada en bitácora.
 - Una habitación con reservas activas futuras queda bloqueada para pasar a mantenimiento.
+
+`POST /api/huespedes` recibe el campo `tipo_documento` con uno de los valores `dni`, `pasaporte` o `carne_extranjeria`. `GET /api/huespedes` admite filtros combinables por `tipo_documento` y prefijo de `documento`.
 
 ## Pruebas Automatizadas
 
@@ -183,7 +186,8 @@ Las pruebas de integración utilizan `node:test`, SQLite en memoria y un servido
 | --- | --- |
 | `test/auth.test.js` | Credenciales inválidas, solicitudes sin token, perfil autenticado y cierre de sesión. |
 | `test/roles.test.js` | Permisos de administración y recepción, y gestión de usuarios. |
-| `test/huespedes.test.js` | Validación y persistencia al editar huéspedes, documento inmutable y permisos de recepción. |
+| `test/huespedes.test.js` | Registro, búsqueda, edición, clave documental y permisos de recepción. |
+| `test/huespedes-migracion.test.js` | Apertura de una base anterior y conservación del historial del huésped. |
 | `test/reservas.test.js` | Flujo de huésped, reserva, pagos, check-in, check-out e historial; solapamientos, estadías por horas y disponibilidad. |
 | `test/pagos.test.js` | Medios de pago, límite de saldo, eliminación de pagos y restricciones de mantenimiento. |
 | `test/helpers.js` | Preparación del servidor, la base de datos y las sesiones de prueba. |

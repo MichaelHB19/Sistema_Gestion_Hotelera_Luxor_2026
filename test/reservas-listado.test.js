@@ -9,7 +9,7 @@ function preparar(t) {
   seed(db);
   const servicios = createServices(db);
   const usuario = { id: 2, usuario: 'recepcion', rol: 'recepcionista' };
-  const huesped = servicios.huespedes.crear({ nombres: 'Prueba de listado', documento: 'LISTADO-01' }, usuario);
+  const huesped = servicios.huespedes.crear({ nombres: 'Prueba de listado', documento: 'LISTADO-01', tipo_documento: 'pasaporte' }, usuario);
   const reservar = datos => servicios.reservas.crear({
     huesped_id: huesped.id, habitacion_id: 1,
     entrada: '2040-01-10', salida: '2040-01-12', ...datos,

@@ -1,4 +1,4 @@
-import { conflict, notFound } from '../errors.js';
+import { bad, conflict, notFound } from '../errors.js';
 import { DIA, req } from './helpers.js';
 
 export function createHuespedesService(db, { get, all, log }) {
@@ -19,7 +19,15 @@ export function createHuespedesService(db, { get, all, log }) {
     editar(id, d, u) {
       const h = get('SELECT * FROM huespedes WHERE id=?', id);
       if (!h) throw notFound('Huésped no encontrado');
+      if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('Datos del huésped inválidos');
       const n = { ...h, ...d };
+      if (Object.hasOwn(d, 'nombres')) {
+        const nombres = typeof d.nombres === 'string' ? d.nombres.trim() : '';
+        if (!/^\p{L}[\p{L}\p{M} ]*$/u.test(nombres)) {
+          throw bad('Los nombres deben contener solo letras y espacios');
+        }
+        n.nombres = nombres;
+      }
       db.prepare('UPDATE huespedes SET nombres=?,procedencia=?,contacto=? WHERE id=?')
         .run(n.nombres, n.procedencia, n.contacto, id);
       log(u.usuario, 'huesped.editar', String(id));

@@ -161,6 +161,7 @@ La API responde en JSON. Tras iniciar sesión en `POST /api/login`, las solicitu
 Reglas principales de la versión actual:
 
 - Un documento de huésped debe ser único y permanece sin cambios al editar sus datos.
+- En **Huéspedes → Editar**, recepción actualiza nombres, departamento y contacto. El nombre admite letras y espacios.
 - Las reservas pendientes o confirmadas bloquean las fechas de la habitación para evitar solapamientos.
 - Las estadías por horas usan la misma fecha de entrada y salida y se facturan como una unidad de la tarifa de la habitación.
 - El check-in requiere una reserva confirmada y una habitación que esté libre de ocupación y mantenimiento.
@@ -182,6 +183,7 @@ Las pruebas de integración utilizan `node:test`, SQLite en memoria y un servido
 | --- | --- |
 | `test/auth.test.js` | Credenciales inválidas, solicitudes sin token, perfil autenticado y cierre de sesión. |
 | `test/roles.test.js` | Permisos de administración y recepción, y gestión de usuarios. |
+| `test/huespedes.test.js` | Validación y persistencia al editar huéspedes, documento inmutable y permisos de recepción. |
 | `test/reservas.test.js` | Flujo de huésped, reserva, pagos, check-in, check-out e historial; solapamientos, estadías por horas y disponibilidad. |
 | `test/pagos.test.js` | Medios de pago, límite de saldo, eliminación de pagos y restricciones de mantenimiento. |
 | `test/helpers.js` | Preparación del servidor, la base de datos y las sesiones de prueba. |

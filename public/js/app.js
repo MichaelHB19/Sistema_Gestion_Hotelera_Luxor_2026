@@ -3,6 +3,7 @@ import { renderTablero } from './views/tablero.js';
 import { renderHuespedes } from './views/huespedes.js';
 import { renderHabitaciones } from './views/habitaciones.js';
 import { renderReservas } from './views/reservas.js';
+import { renderPagos } from './views/pagos.js';
 import { renderReportes } from './views/reportes.js';
 import { renderUsuarios } from './views/usuarios.js';
 
@@ -11,6 +12,7 @@ const VISTAS = {
   Huéspedes: renderHuespedes,
   Habitaciones: renderHabitaciones,
   Reservas: renderReservas,
+  Pagos: renderPagos,
   Reportes: renderReportes,
   Usuarios: renderUsuarios,
 };

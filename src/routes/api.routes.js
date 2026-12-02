@@ -21,6 +21,7 @@ export function createApiHandler(S) {
     ['POST', 'reservas/:id/cancelar', c => S.reservas.cancelar(+c.p.id, c.u)],
     ['POST', 'checkin/:id', c => S.estancias.checkIn(+c.p.id, c.u)],
     ['POST', 'checkout/:id', c => S.estancias.checkOut(+c.p.id, c.u)],
+    ['GET', 'pagos', c => S.pagos.consultar(c.q)],
     ['GET', 'pagos/reserva/:id', c => S.pagos.listar(+c.p.id)],
     ['POST', 'pagos/reserva/:id', c => S.pagos.registrar(+c.p.id, c.b, c.u)],
     ['DELETE', 'pagos/:id', c => S.pagos.eliminar(+c.p.id, c.u)],

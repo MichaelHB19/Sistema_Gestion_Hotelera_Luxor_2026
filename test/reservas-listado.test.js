@@ -60,6 +60,8 @@ test('listado resuelve doce reservas con una sola consulta', t => {
   try {
     assert.equal(servicios.reservas.listar().length, 12);
     assert.equal(consultas, 1, 'El listado debe evitar consultas adicionales por cada reserva');
+    assert.equal(servicios.reservas.listar({ desde: '2040-02-05', hasta: '2040-02-09', criterio: 'listado' }).length, 3);
+    assert.equal(consultas, 2, 'El listado filtrado también debe usar una sola consulta');
   } finally {
     db.prepare = prepararConsulta;
   }

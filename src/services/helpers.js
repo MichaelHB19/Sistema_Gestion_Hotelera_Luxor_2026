@@ -3,7 +3,11 @@ import { bad } from '../errors.js';
 export const DIA = 86400000;
 export const SAL_EF = "CASE WHEN salida>entrada THEN salida ELSE date(entrada,'+1 day') END";
 
-export const esFecha = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+export function esFecha(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const fecha = Date.parse(s);
+  return Number.isFinite(fecha) && new Date(fecha).toISOString().slice(0, 10) === s;
+}
 export const noches = (a, b) => Math.max(1, Math.round((Date.parse(b) - Date.parse(a)) / DIA));
 export const salidaEf = (a, b) => (b > a ? b : new Date(Date.parse(a) + DIA).toISOString().slice(0, 10));
 

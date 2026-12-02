@@ -1,6 +1,6 @@
-import { $, api, esRecep, esc, money, msg, table, form, state, tiposDocumento } from '../api.js';
+import { $, api, esRecep, esc, money, msg, table, tiposDocumento } from '../api.js';
 
-let pagoId = null;
+let pago = null;
 let pagoMedio = 'efectivo';
 let modalListo = false;
 
@@ -14,11 +14,11 @@ function selMedio(m) {
 
 function cerrarPago() {
   $('#modal-bg').classList.add('hide');
-  pagoId = null;
+  pago = null;
 }
 
-function abrirPago(id, saldo) {
-  pagoId = id;
+function abrirPago(id, saldo, actualizar) {
+  pago = { id, actualizar };
   $('#pago-titulo').textContent = `Registrar pago — Reserva #${id}`;
   $('#pago-saldo-info').textContent = `Saldo pendiente: ${money(saldo)}`;
   $('#pago-monto').value = Number(saldo).toFixed(2);
@@ -37,7 +37,7 @@ function initModalPago() {
 
   $('#modal-bg').addEventListener('click', e => { if (e.target.id === 'modal-bg') cerrarPago(); });
   $('#pago-cancelar').addEventListener('click', cerrarPago);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pagoId) cerrarPago(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pago) cerrarPago(); });
 
   $('#pago-medios').addEventListener('click', e => {
     const m = e.target.dataset.medio;
@@ -45,22 +45,25 @@ function initModalPago() {
   });
 
   $('#pago-confirmar').addEventListener('click', async () => {
+    const pendiente = pago;
+    if (!pendiente) return;
     const d = { monto: $('#pago-monto').value, medio: pagoMedio };
     if (pagoMedio !== 'efectivo') {
       d.banco = $('#pago-banco').value;
       d.fecha_operacion = $('#pago-fecha').value;
       d.nro_operacion = $('#pago-op').value;
     }
-    await api('POST', `pagos/reserva/${pagoId}`, d);
+    await api('POST', `pagos/reserva/${pendiente.id}`, d);
     cerrarPago();
     msg('Pago registrado');
-    state.onRefresh();
+    await pendiente.actualizar();
   });
 }
 
 const acciones = r => {
   const ver = `<button class="sec" data-ver="${r.id}">Ver pagos</button>`;
-  if (!esRecep()) return ver;
+  const detalle = `<button class="sec" data-detalle-reserva="${r.id}">Ver reserva</button>`;
+  if (!esRecep()) return detalle + ver;
   return ({
     Pendiente: `<button data-act="reservas/${r.id}/confirmar">Confirmar</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>`,
     Confirmada: `<button data-act="checkin/${r.id}">Check-in</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>`,
@@ -69,51 +72,174 @@ const acciones = r => {
   }[r.estado])
     + (r.estado === 'Confirmada' ? `<button class="sec" data-act="checkout/${r.id}">Check-out</button>` : '')
     + (r.estado !== 'Cancelada' && r.saldo > 0 ? `<button class="sec" data-pagar="${r.id}" data-saldo="${r.saldo}">Pago</button>` : '')
-    + ver;
+    + (r.editable ? `<button class="sec" data-editar-reserva="${r.id}">Editar</button>` : '')
+    + detalle + ver;
 };
+
+const opciones = (items, actual) => items.map(([valor, etiqueta]) =>
+  `<option value="${esc(valor)}"${String(valor) === String(actual) ? ' selected' : ''}>${esc(etiqueta)}</option>`
+).join('');
+
+function camposReserva(huespedes, habitaciones, r = {}, prefijo = '') {
+  const hs = huespedes.map(h => [
+    h.id, `${h.nombres} (${tiposDocumento[h.tipo_documento] ?? 'Documento'} ${h.documento})`,
+  ]);
+  const hb = habitaciones.map(h => [h.id, `${h.numero} ${h.tipo} ${money(h.precio)}`]);
+  return `
+    <div class="field"><label for="${prefijo}huesped_id">Huésped</label>
+      <select id="${prefijo}huesped_id" name="huesped_id" required ${r.pagado > 0 ? 'disabled' : ''}>${opciones(hs, r.huesped_id)}</select></div>
+    <div class="field"><label for="${prefijo}habitacion_id">Habitación</label>
+      <select id="${prefijo}habitacion_id" name="habitacion_id" required>${opciones(hb, r.habitacion_id)}</select></div>
+    <div class="field"><label for="${prefijo}entrada">Entrada</label>
+      <input id="${prefijo}entrada" name="entrada" type="date" value="${esc(r.entrada)}" required></div>
+    <div class="field"><label for="${prefijo}salida">Salida</label>
+      <input id="${prefijo}salida" name="salida" type="date" value="${esc(r.salida)}" required></div>
+    <div class="field"><label for="${prefijo}num_huespedes">N.º huéspedes</label>
+      <input id="${prefijo}num_huespedes" name="num_huespedes" type="number" min="1" value="${esc(r.num_huespedes ?? 1)}" required></div>
+    <div class="field"><label for="${prefijo}tipo_estadia">Tipo de estadía</label>
+      <select id="${prefijo}tipo_estadia" name="tipo_estadia">${opciones([['noche', 'noche'], ['horas', 'horas']], r.tipo_estadia)}</select></div>
+    <div class="field"><label for="${prefijo}origen">Origen</label>
+      <select id="${prefijo}origen" name="origen">${opciones([['directo', 'directo'], ['booking', 'booking'], ['airbnb', 'airbnb']], r.origen)}</select></div>
+    <div class="field"><label for="${prefijo}comision">Comisión (S/)</label>
+      <input id="${prefijo}comision" name="comision" type="number" step="any" value="${esc(r.comision ?? 0)}"></div>`;
+}
 
 export async function renderReservas(el) {
   initModalPago();
   const [rs, hs, hb] = await Promise.all([api('GET', 'reservas'), api('GET', 'huespedes'), api('GET', 'habitaciones')]);
-  const nh = id => esc(hs.find(h => h.id === id)?.nombres);
-  const nb = id => esc(hb.find(h => h.id === id)?.numero);
+  const huespedes = new Map(hs.map(h => [h.id, h.nombres]));
+  const habitaciones = new Map(hb.map(h => [h.id, h.numero]));
 
-  el.innerHTML = `${esRecep() ? `<div class="card"><h2>Nueva reserva</h2>
+  el.innerHTML = `${esRecep() ? `<form id="form-crear-reserva" class="card"><h2>Nueva reserva</h2>
     <div class="form-row">
-      <div class="field"><label for="huesped_id">Huésped</label><select id="huesped_id">${hs.map(h => `<option value="${h.id}">${esc(h.nombres)} (${esc(tiposDocumento[h.tipo_documento] ?? 'Documento')} ${esc(h.documento)})</option>`).join('')}</select></div>
-      <div class="field"><label for="habitacion_id">Habitación</label><select id="habitacion_id">${hb.map(h => `<option value="${h.id}">${esc(h.numero)} ${esc(h.tipo)} ${money(h.precio)}</option>`).join('')}</select></div>
-      <div class="field"><label for="entrada">Entrada</label><input id="entrada" type="date"></div>
-      <div class="field"><label for="salida">Salida</label><input id="salida" type="date"></div>
-      <div class="field"><label for="num_huespedes">N° huéspedes</label><input id="num_huespedes" type="number" min="1" value="1"></div>
-      <div class="field"><label for="tipo_estadia">Tipo de estadía</label><select id="tipo_estadia"><option>noche<option>horas</select></div>
-      <div class="field"><label for="origen">Origen</label><select id="origen"><option>directo<option>booking<option>airbnb</select></div>
+      ${camposReserva(hs, hb)}
       <button id="btn-crear-reserva">Reservar</button>
-    </div></div>` : ''}
-    <div class="card"><h2>Reservas</h2>${table([
-      ['#', r => r.id],
-      ['Huésped', r => nh(r.huesped_id)],
-      ['Hab.', r => nb(r.habitacion_id)],
-      ['Fechas', r => `${esc(r.entrada)} → ${esc(r.salida)}`],
-      ['Estado', r => esc(r.estado)],
-      ['Total', r => money(r.total)],
-      ['Saldo', r => money(r.saldo)],
-      ['Acciones', r => acciones(r)],
-    ], rs)}</div><div id="pagosDetalle"></div>`;
+    </div></form>` : ''}
+    <div id="panel-reserva"></div>
+    <div class="card"><h2>Reservas</h2>
+      <form id="filtros-reservas" class="form-row">
+        <div class="field"><label for="filtro-reservas-criterio">N.º de reserva, huésped, documento o habitación</label>
+          <input id="filtro-reservas-criterio" name="criterio" type="search"></div>
+        <div class="field"><label for="filtro-reservas-estado">Estado</label>
+          <select id="filtro-reservas-estado" name="estado">
+            <option value="">Todos</option><option value="Pendiente">Pendiente</option>
+            <option value="Confirmada">Confirmada</option><option value="Cancelada">Cancelada</option>
+            <option value="Concluida">Concluida</option>
+          </select></div>
+        <div class="field"><label for="filtro-reservas-desde">Desde</label>
+          <input id="filtro-reservas-desde" name="desde" type="date"></div>
+        <div class="field"><label for="filtro-reservas-hasta">Hasta</label>
+          <input id="filtro-reservas-hasta" name="hasta" type="date"></div>
+        <button id="btn-filtrar-reservas">Filtrar</button>
+        <button id="btn-limpiar-reservas" type="reset" class="sec">Limpiar</button>
+      </form>
+      <p id="resultado-reservas" role="status"></p>
+      <div id="lista-reservas"></div>
+    </div><div id="pagosDetalle"></div>`;
 
-  $('#btn-crear-reserva')?.addEventListener('click', async () => {
-    await api('POST', 'reservas', form(['huesped_id', 'habitacion_id', 'entrada', 'salida', 'num_huespedes', 'tipo_estadia', 'origen']));
+  const lista = el.querySelector('#lista-reservas');
+  const resultado = el.querySelector('#resultado-reservas');
+  const panel = el.querySelector('#panel-reserva');
+  const filtro = el.querySelector('#filtros-reservas');
+  const columnas = [
+    ['#', r => r.id],
+    ['Huésped', r => esc(huespedes.get(r.huesped_id))],
+    ['Hab.', r => esc(habitaciones.get(r.habitacion_id))],
+    ['Fechas', r => `${esc(r.entrada)} → ${esc(r.salida)}`],
+    ['Estado', r => esc(r.estado)],
+    ['Total', r => money(r.total)],
+    ['Saldo', r => money(r.saldo)],
+    ['Acciones', r => acciones(r)],
+  ];
+  function mostrarLista(reservas) {
+    resultado.textContent = reservas.length
+      ? `${reservas.length} ${reservas.length === 1 ? 'reserva' : 'reservas'}`
+      : 'No se encontraron reservas.';
+    lista.innerHTML = reservas.length ? table(columnas, reservas) : '';
+  }
+  let filtroActivo = '';
+  let consultas = 0;
+  async function actualizar(criterios = filtroActivo) {
+    const consulta = ++consultas;
+    const reservas = await api('GET', criterios ? `reservas?${criterios}` : 'reservas');
+    if (consulta !== consultas) return;
+    filtroActivo = criterios;
+    mostrarLista(reservas);
+  }
+  mostrarLista(rs);
+
+  filtro.addEventListener('submit', async e => {
+    e.preventDefault();
+    await actualizar(new URLSearchParams(new FormData(filtro)).toString());
+  });
+  filtro.addEventListener('reset', async () => { await actualizar(''); });
+
+  const alta = el.querySelector('#form-crear-reserva');
+  alta?.addEventListener('submit', async e => {
+    e.preventDefault();
+    await api('POST', 'reservas', Object.fromEntries(new FormData(alta)));
+    alta.reset();
     msg('Guardado');
-    state.onRefresh();
+    await actualizar();
   });
 
+  function cerrarPanel(disparador) {
+    panel.replaceChildren();
+    if (disparador.isConnected) disparador.focus();
+    else filtro.querySelector('#btn-filtrar-reservas').focus();
+  }
+
+  function mostrarDetalle(r, disparador) {
+    panel.innerHTML = `<section class="card" aria-labelledby="titulo-detalle-reserva">
+      <h3 id="titulo-detalle-reserva" tabindex="-1">Reserva #${r.id}</h3>
+      <dl>
+        <dt>Huésped</dt><dd>${esc(huespedes.get(r.huesped_id))}</dd>
+        <dt>Habitación</dt><dd>${esc(habitaciones.get(r.habitacion_id))}</dd>
+        <dt>Estadía</dt><dd>${esc(r.entrada)} → ${esc(r.salida)} · ${esc(r.tipo_estadia)} · ${esc(r.num_huespedes)} ${r.num_huespedes === 1 ? 'huésped' : 'huéspedes'}</dd>
+        <dt>Estado</dt><dd>${esc(r.estado)}</dd>
+        <dt>Origen y comisión</dt><dd>${esc(r.origen)} · ${money(r.comision)}</dd>
+        <dt>Importes</dt><dd>Total ${money(r.total)} · Pagado ${money(r.pagado)} · Saldo ${money(r.saldo)}</dd>
+      </dl>
+      <button id="btn-cerrar-detalle-reserva" class="sec">Cerrar</button>
+    </section>`;
+    panel.querySelector('#btn-cerrar-detalle-reserva').addEventListener('click', () => cerrarPanel(disparador));
+    panel.querySelector('h3').focus();
+  }
+
+  function mostrarEdicion(r, disparador) {
+    panel.innerHTML = `<form id="form-editar-reserva" class="card" aria-labelledby="titulo-editar-reserva">
+      <h3 id="titulo-editar-reserva">Editar reserva #${r.id}</h3>
+      ${r.pagado > 0 ? '<p>El huésped se conserva porque la reserva ya tiene pagos.</p>' : ''}
+      <div class="form-row">
+        ${camposReserva(hs, hb, r, 'editar-')}
+        <button id="btn-guardar-reserva">Guardar cambios</button>
+        <button id="btn-cancelar-edicion-reserva" type="button" class="sec">Descartar cambios</button>
+      </div>
+    </form>`;
+    const edicion = panel.querySelector('form');
+    edicion.querySelector('#btn-cancelar-edicion-reserva').addEventListener('click', () => cerrarPanel(disparador));
+    edicion.querySelector('select:not(:disabled)').focus();
+    edicion.addEventListener('submit', async e => {
+      e.preventDefault();
+      await api('PUT', `reservas/${r.id}`, Object.fromEntries(new FormData(edicion)));
+      await actualizar();
+      if (edicion.isConnected) cerrarPanel(lista.querySelector(`[data-editar-reserva="${r.id}"]`) ?? disparador);
+      msg('Reserva actualizada');
+    });
+  }
+
   el.addEventListener('click', async e => {
-    const { act, pagar, saldo, ver } = e.target.dataset;
+    const { act, pagar, saldo, ver, editarReserva, detalleReserva } = e.target.dataset;
     if (act) {
       const r = await api('POST', act);
       msg(r.aviso || 'Listo', !r.aviso);
-      state.onRefresh();
+      await actualizar();
     } else if (pagar) {
-      abrirPago(pagar, saldo);
+      abrirPago(pagar, saldo, actualizar);
+    } else if (editarReserva || detalleReserva) {
+      const r = await api('GET', `reservas/${editarReserva || detalleReserva}`);
+      if (editarReserva && r.editable) mostrarEdicion(r, e.target);
+      else mostrarDetalle(r, e.target);
     } else if (ver) {
       const ps = await api('GET', `pagos/reserva/${ver}`);
       $('#pagosDetalle').innerHTML = `<div class="card"><h3>Pagos de reserva #${ver}</h3>${ps.length ? table([

@@ -16,6 +16,7 @@ export function createApiHandler(S) {
     ['GET', 'reservas', c => S.reservas.listar(c.q)],
     ['GET', 'reservas/:id', c => S.reservas.obtener(+c.p.id)],
     ['POST', 'reservas', c => S.reservas.crear(c.b, c.u)],
+    ['PUT', 'reservas/:id', c => S.reservas.editar(+c.p.id, c.b, c.u)],
     ['POST', 'reservas/:id/confirmar', c => S.reservas.confirmar(+c.p.id, c.u)],
     ['POST', 'reservas/:id/cancelar', c => S.reservas.cancelar(+c.p.id, c.u)],
     ['POST', 'checkin/:id', c => S.estancias.checkIn(+c.p.id, c.u)],

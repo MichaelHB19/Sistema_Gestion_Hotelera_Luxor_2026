@@ -135,7 +135,7 @@ La API responde en JSON. Tras iniciar sesión en `POST /api/login`, las solicitu
 - **`auth.service.js`**: Autenticación, creación de tokens, consulta de sesiones y cierre de sesión.
 - **`huespedes.service.js`**: Registro, búsqueda por tipo y número de documento, actualización de datos e historial de reservas.
 - **`habitaciones.service.js`**: Consulta, creación, edición, disponibilidad y control de mantenimiento.
-- **`reservas.service.js`**: Creación, consulta, confirmación y cancelación de reservas, cálculo de importes y validación de solapamientos.
+- **`reservas.service.js`**: Creación, consulta, edición, confirmación y cancelación de reservas, cálculo de importes y validación de solapamientos.
 - **`estancias.service.js`**: Check-in y check-out, con registro de las horas reales y actualización del estado de la habitación.
 - **`pagos.service.js`**: Registro, consulta y eliminación controlada de pagos, con validación de medios y saldo.
 - **`reportes.service.js`**: Cuentas con saldo pendiente, ingresos por medio de pago y estadísticas de ocupación.
@@ -164,6 +164,7 @@ Reglas principales de la versión actual:
 - Al abrir una base anterior se conservan los huéspedes, sus documentos y sus reservas. Los huéspedes que carecen de tipo aparecen como **Sin tipo registrado** y bloquean un alta con el mismo número.
 - En **Huéspedes → Editar**, recepción actualiza nombres, departamento y contacto. El nombre admite letras y espacios.
 - Las reservas pendientes o confirmadas bloquean las fechas de la habitación para evitar solapamientos.
+- Recepción puede editar reservas pendientes o confirmadas que aún no tengan check-in. Al guardar se comprueba la disponibilidad excluyendo la reserva editada y se recalculan el importe y el saldo. Si hay pagos, se conserva el huésped y el importe debe cubrir lo abonado.
 - Las estadías por horas usan la misma fecha de entrada y salida y se facturan como una unidad de la tarifa de la habitación.
 - El check-in requiere una reserva confirmada y una habitación que esté libre de ocupación y mantenimiento.
 - El check-out puede realizarse con saldo pendiente; el sistema informa el importe por cobrar.
@@ -173,6 +174,8 @@ Reglas principales de la versión actual:
 - Una habitación con reservas activas futuras queda bloqueada para pasar a mantenimiento.
 
 `POST /api/huespedes` recibe el campo `tipo_documento` con uno de los valores `dni`, `pasaporte` o `carne_extranjeria`. `GET /api/huespedes` admite filtros combinables por `tipo_documento` y prefijo de `documento`.
+
+`GET /api/reservas` combina `estado`, `criterio` (número de reserva, huésped, documento o habitación) y `desde` / `hasta` (fechas AAAA-MM-DD). El rango incluye las estadías que ocupan al menos uno de los días consultados. El día de salida solo cuenta en las estadías por horas. `GET /api/reservas/:id` devuelve el detalle y `PUT /api/reservas/:id` permite a recepción enviar únicamente los campos que quiere editar.
 
 ## Pruebas Automatizadas
 
@@ -188,7 +191,8 @@ Las pruebas de integración utilizan `node:test`, SQLite en memoria y un servido
 | `test/roles.test.js` | Permisos de administración y recepción, y gestión de usuarios. |
 | `test/huespedes.test.js` | Registro, búsqueda, edición, clave documental y permisos de recepción. |
 | `test/huespedes-migracion.test.js` | Apertura de una base anterior y conservación del historial del huésped. |
-| `test/reservas.test.js` | Flujo de huésped, reserva, pagos, check-in, check-out e historial; solapamientos, estadías por horas y disponibilidad. |
+| `test/reservas.test.js` | Flujo de reserva y estadía. Verifica edición, disponibilidad, recálculo con abonos, permisos y filtros combinados. |
+| `test/reservas-listado.test.js` | Importes y orden del listado, y una sola consulta para listar con o sin filtros. |
 | `test/pagos.test.js` | Medios de pago, límite de saldo, eliminación de pagos y restricciones de mantenimiento. |
 | `test/helpers.js` | Preparación del servidor, la base de datos y las sesiones de prueba. |
 

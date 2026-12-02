@@ -40,3 +40,125 @@ test('estadía por horas y filtro de habitaciones libres', async () => {
   const libres = (await env.call('GET', 'habitaciones/libres?entrada=2032-02-02&salida=2032-02-03', null, t)).d;
   assert.equal(libres.some(x => x.id === 2), false);
 });
+
+async function registrarHuesped(nombres, documento) {
+  const huesped = await env.call('POST', 'huespedes', {
+    nombres, documento, tipo_documento: 'dni',
+  }, env.tk.rec);
+  assert.equal(huesped.s, 201);
+  return huesped.d.id;
+}
+
+async function crearReserva(huesped_id, habitacion_id, entrada, salida, campos = {}) {
+  const reserva = await env.call('POST', 'reservas', {
+    huesped_id, habitacion_id, entrada, salida, ...campos,
+  }, env.tk.rec);
+  assert.equal(reserva.s, 201);
+  return reserva.d;
+}
+
+test('edita fechas sin solaparse consigo misma y recalcula el saldo con abonos previos', async () => {
+  const token = env.tk.rec;
+  const huesped = await registrarHuesped('Elena Prado', '47215801');
+  const reserva = await crearReserva(huesped, 1, '2043-01-10', '2043-01-12');
+  const ruta = `reservas/${reserva.id}`;
+  const abono = await env.call('POST', `pagos/reserva/${reserva.id}`, { monto: 20, medio: 'efectivo' }, token);
+  assert.equal(abono.s, 201);
+
+  const edicion = await env.call('PUT', ruta, { salida: '2043-01-13' }, token);
+  assert.equal(edicion.s, 200);
+  assert.deepEqual(
+    [edicion.d.entrada, edicion.d.salida, edicion.d.total, edicion.d.pagado, edicion.d.saldo],
+    ['2043-01-10', '2043-01-13', 180, 20, 160],
+  );
+  const guardada = await env.call('GET', ruta, null, token);
+  assert.deepEqual(guardada.d, edicion.d);
+});
+
+test('combina criterio, estado y rango inclusivo de días ocupados sin modificar reservas', async () => {
+  const token = env.tk.rec;
+  const lucia = await registrarHuesped('Lucía Torres', '47215802');
+  const mario = await registrarHuesped('Mario Valle', '47215803');
+  const cruzaDesde = await crearReserva(lucia, 1, '2045-02-26', '2045-03-03');
+  const porHoras = await crearReserva(lucia, 2, '2045-03-05', '2045-03-05', { tipo_estadia: 'horas' });
+  const saleAlInicio = await crearReserva(lucia, 4, '2045-02-27', '2045-03-01');
+  const posterior = await crearReserva(lucia, 1, '2045-03-06', '2045-03-08');
+  const otroHuesped = await crearReserva(mario, 4, '2045-03-02', '2045-03-04');
+  await crearReserva(lucia, 3, '2045-03-01', '2045-03-02');
+  for (const r of [cruzaDesde, porHoras, saleAlInicio, posterior, otroHuesped]) {
+    assert.equal((await env.call('POST', `reservas/${r.id}/confirmar`, null, token)).s, 201);
+  }
+  const antes = await env.call('GET', 'bitacora', null, token);
+
+  const rango = new URLSearchParams({ desde: '2045-03-01', hasta: '2045-03-05', estado: 'Confirmada', criterio: 'lucía' });
+  const listado = await env.call('GET', `reservas?${rango}`, null, token);
+  assert.equal(listado.s, 200);
+  assert.deepEqual(listado.d.map(r => r.id), [cruzaDesde.id, porHoras.id]);
+  assert.deepEqual((await env.call('GET', `reservas/${porHoras.id}`, null, token)).d, listado.d[1]);
+  assert.deepEqual((await env.call('GET', 'bitacora', null, token)).d, antes.d);
+});
+
+test('mueve una reserva confirmada, aplica la nueva tarifa y conserva el cambio ante un cruce', async () => {
+  const token = env.tk.rec;
+  const huesped = await registrarHuesped('Carla Díaz', '47215804');
+  const reserva = await crearReserva(huesped, 1, '2046-04-10', '2046-04-12');
+  await crearReserva(huesped, 3, '2046-04-12', '2046-04-14');
+  const ruta = `reservas/${reserva.id}`;
+  assert.equal((await env.call('POST', `${ruta}/confirmar`, null, token)).s, 201);
+
+  const editada = await env.call('PUT', ruta, {
+    habitacion_id: 3, entrada: '2046-04-11', origen: 'booking', comision: 5, num_huespedes: 2,
+  }, token);
+  assert.equal(editada.s, 200);
+  assert.deepEqual(
+    [editada.d.estado, editada.d.habitacion_id, editada.d.total, editada.d.origen, editada.d.comision, editada.d.num_huespedes],
+    ['Confirmada', 3, 90, 'booking', 5, 2],
+  );
+  const libres = await env.call('GET', 'habitaciones/libres?entrada=2046-04-11&salida=2046-04-12', null, token);
+  assert.equal(libres.s, 200);
+  assert.equal(libres.d.some(h => h.id === 1), true);
+  assert.equal(libres.d.some(h => h.id === 3), false);
+
+  const cruce = await env.call('PUT', ruta, { salida: '2046-04-13' }, token);
+  assert.equal(cruce.s, 409);
+  assert.match(cruce.d.error, /ya está reservada/);
+  assert.deepEqual((await env.call('GET', ruta, null, token)).d, editada.d);
+});
+
+test('protege los pagos, permisos y reservas con check-in al editar', async () => {
+  const token = env.tk.rec;
+  const huesped = await registrarHuesped('Rosa Vega', '47215805');
+  const otroHuesped = await registrarHuesped('Nicolás Sol', '47215806');
+  const reserva = await crearReserva(huesped, 1, '2047-05-10', '2047-05-12');
+  const ruta = `reservas/${reserva.id}`;
+  assert.equal((await env.call('POST', `pagos/reserva/${reserva.id}`, { monto: 100, medio: 'efectivo' }, token)).s, 201);
+  const antes = await env.call('GET', ruta, null, token);
+
+  assert.equal((await env.call('PUT', ruta, { salida: '2047-05-11' }, token)).s, 409);
+  assert.equal((await env.call('PUT', ruta, { huesped_id: otroHuesped }, token)).s, 409);
+  assert.equal((await env.call('PUT', ruta, { estado: 'Concluida' }, token)).s, 400);
+  assert.equal((await env.call('PUT', ruta, { salida: '2047-06-31' }, token)).s, 400);
+  assert.equal((await env.call('PUT', ruta, { salida: '2047-05-15' }, env.tk.admin)).s, 403);
+  assert.deepEqual((await env.call('GET', ruta, null, token)).d, antes.d);
+
+  assert.equal((await env.call('POST', `${ruta}/confirmar`, null, token)).s, 201);
+  assert.equal((await env.call('POST', `checkin/${reserva.id}`, null, token)).s, 201);
+  assert.equal((await env.call('GET', ruta, null, token)).d.editable, false);
+  assert.equal((await env.call('PUT', ruta, { habitacion_id: 2 }, token)).s, 409);
+  assert.equal((await env.call('GET', ruta, null, token)).d.habitacion_id, 1);
+});
+
+test('rechaza rangos inválidos y devuelve un listado vacío si no hay coincidencias', async () => {
+  const token = env.tk.admin;
+  for (const rango of [
+    'desde=2044-02-30',
+    'hasta=31-12-2044',
+    'desde=2044-03-10&hasta=2044-03-09',
+  ]) {
+    const consulta = await env.call('GET', `reservas?${rango}`, null, token);
+    assert.equal(consulta.s, 400);
+    assert.equal(consulta.d.error, 'Rango de fechas inválido');
+  }
+  const consulta = await env.call('GET', 'reservas?criterio=NO-COINCIDE', null, token);
+  assert.deepEqual(consulta, { s: 200, d: [] });
+});

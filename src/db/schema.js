@@ -31,6 +31,14 @@ function migrarIdentificacionHuespedes(db) {
   }
 }
 
+function migrarResponsablePagos(db) {
+  const responsable = db.prepare("SELECT 1 FROM pragma_table_info('pagos') WHERE name='registrado_por'");
+  if (responsable.get()) return;
+  tx(db, () => {
+    if (!responsable.get()) db.exec('ALTER TABLE pagos ADD COLUMN registrado_por TEXT');
+  });
+}
+
 export function initSchema(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS usuarios (
@@ -63,7 +71,8 @@ export function initSchema(db) {
       monto REAL NOT NULL CHECK (monto > 0),
       medio TEXT NOT NULL CHECK (medio IN ('efectivo','transferencia','yape')),
       banco TEXT, fecha_operacion TEXT, nro_operacion TEXT,
-      creado TEXT NOT NULL DEFAULT (datetime('now')));
+      creado TEXT NOT NULL DEFAULT (datetime('now')),
+      registrado_por TEXT);
     CREATE TABLE IF NOT EXISTS bitacora (
       id INTEGER PRIMARY KEY, usuario TEXT, accion TEXT, detalle TEXT,
       fecha TEXT NOT NULL DEFAULT (datetime('now')));
@@ -73,4 +82,5 @@ export function initSchema(db) {
     CREATE INDEX IF NOT EXISTS ix_pagos_reserva ON pagos(reserva_id);
   `);
   migrarIdentificacionHuespedes(db);
+  migrarResponsablePagos(db);
 }

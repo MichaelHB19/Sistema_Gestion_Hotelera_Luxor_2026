@@ -1,10 +1,101 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb, seed } from '../src/db.js';
 import { crearEntornoPrueba } from './helpers.js';
 
 let env;
 before(async () => { env = await crearEntornoPrueba(); });
 after(() => env.srv.close());
+
+test('atribuye cada abono a la cuenta de la sesión incluso si luego se elimina la cuenta', async () => {
+  const rec = env.tk.rec;
+  const admin = env.tk.admin;
+  const cuenta = { nombre: 'María Vega', usuario: 'turno-noche', password: 'clave-pruebas', rol: 'recepcionista' };
+  const alta = await env.call('POST', 'usuarios', cuenta, admin);
+  assert.equal(alta.s, 201);
+  const sesion = await env.call('POST', 'login', { usuario: cuenta.usuario, password: cuenta.password });
+  assert.equal(sesion.s, 200);
+
+  const h = (await env.call('POST', 'huespedes', {
+    nombres: 'Eva Torres', documento: '87123456', tipo_documento: 'dni',
+  }, rec)).d;
+  const r = (await env.call('POST', 'reservas', {
+    huesped_id: h.id, habitacion_id: 1, entrada: '2042-07-01', salida: '2042-07-03',
+  }, rec)).d;
+  const ruta = `pagos/reserva/${r.id}`;
+  const datos = { monto: 20, medio: 'efectivo', registrado_por: 'admin' };
+  const primero = await env.call('POST', ruta, datos, sesion.d.token);
+  const segundo = await env.call('POST', ruta, datos, rec);
+  assert.equal(primero.s, 201);
+  assert.equal(segundo.s, 201);
+  assert.equal(primero.d.registrado_por, 'turno-noche');
+  assert.equal(segundo.d.registrado_por, 'recepcion');
+
+  assert.equal((await env.call('DELETE', `usuarios/${alta.d.id}`, null, admin)).s, 204);
+  const pagosReserva = await env.call('GET', ruta, null, admin);
+  assert.equal(pagosReserva.s, 200);
+  assert.deepEqual(pagosReserva.d.map(p => p.registrado_por), ['turno-noche', 'recepcion']);
+  const consulta = await env.call('GET', 'pagos?huesped=87123456', null, admin);
+  assert.equal(consulta.s, 200);
+  assert.equal(consulta.d.find(p => p.id === primero.d.id)?.registrado_por, 'turno-noche');
+  const bitacora = await env.call('GET', 'bitacora', null, admin);
+  assert.deepEqual(bitacora.d.filter(e => e.accion === 'pago.registrar' && e.usuario === 'turno-noche').map(e => e.detalle),
+    [`pago=${primero.d.id} reserva=${r.id} S/20 efectivo`]);
+});
+
+test('migra pagos anteriores sin atribuir un responsable a partir de bitácoras ambiguas', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'luxor-pagos-'));
+  const archivo = join(dir, 'luxor.db');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const anterior = openDb(archivo);
+  try {
+    seed(anterior);
+    anterior.exec(`
+      DROP TABLE pagos;
+      CREATE TABLE pagos (
+        id INTEGER PRIMARY KEY, reserva_id INTEGER NOT NULL REFERENCES reservas(id),
+        monto REAL NOT NULL CHECK (monto > 0),
+        medio TEXT NOT NULL CHECK (medio IN ('efectivo','transferencia','yape')),
+        banco TEXT, fecha_operacion TEXT, nro_operacion TEXT,
+        creado TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO huespedes (id,nombres,documento,tipo_documento) VALUES (51,'Ana Flores','01234567','dni');
+      INSERT INTO reservas (id,huesped_id,habitacion_id,entrada,salida)
+        VALUES (91,51,1,'2040-03-10','2040-03-12');
+      INSERT INTO pagos (id,reserva_id,monto,medio,creado)
+        VALUES (42,91,20,'efectivo','2040-03-10 15:00:00'),
+               (43,91,20,'efectivo','2040-03-10 15:00:00');
+      INSERT INTO bitacora (usuario,accion,detalle,fecha)
+        VALUES ('recepcion','pago.registrar','reserva=91 S/20 efectivo','2040-03-10 15:00:00'),
+               ('turno-noche','pago.registrar','reserva=91 S/20 efectivo','2040-03-10 15:00:00');
+    `);
+  } finally {
+    anterior.close();
+  }
+
+  openDb(archivo).close();
+  const db = openDb(archivo);
+  let entorno;
+  try {
+    entorno = await crearEntornoPrueba(db);
+    const consulta = await entorno.call('GET', 'pagos/reserva/91', null, entorno.tk.admin);
+    assert.equal(consulta.s, 200);
+    assert.deepEqual(consulta.d.map(p => [p.id, p.monto, p.creado, p.registrado_por]), [
+      [42, 20, '2040-03-10 15:00:00', null],
+      [43, 20, '2040-03-10 15:00:00', null],
+    ]);
+    const alta = await entorno.call('POST', 'pagos/reserva/91', { monto: 10, medio: 'efectivo' }, entorno.tk.rec);
+    assert.equal(alta.s, 201);
+    assert.equal(alta.d.registrado_por, 'recepcion');
+    assert.equal((await entorno.call('GET', 'reservas/91', null, entorno.tk.rec)).d.pagado, 50);
+  } finally {
+    if (entorno) await new Promise(resolve => entorno.srv.close(resolve));
+    db.close();
+  }
+});
 
 test('consulta pagos por huésped, fecha y modalidad en orden descendente', async () => {
   const rec = env.tk.rec;

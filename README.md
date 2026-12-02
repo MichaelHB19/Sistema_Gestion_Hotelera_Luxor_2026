@@ -169,6 +169,7 @@ Reglas principales de la versión actual:
 - El check-in requiere una reserva confirmada y una habitación que esté libre de ocupación y mantenimiento.
 - El check-out puede realizarse con saldo pendiente; el sistema informa el importe por cobrar.
 - Los pagos admiten `efectivo`, `transferencia` y `yape`. Transferencia y Yape requieren banco, fecha y número de operación.
+- Cada nuevo abono conserva el nombre de usuario de la sesión que lo registró, incluso si después se elimina esa cuenta. La bitácora incluye el identificador del pago y las vistas de pagos y reservas muestran el responsable. Los pagos de bases anteriores se conservan y aparecen como **Sin responsable registrado**.
 - La vista **Pagos** combina filtros por nombre o documento del huésped, rango de fechas y medio. Ordena los resultados por fecha descendente y permite abrir el detalle en solo lectura. Usa la fecha de operación cuando está disponible y, en su defecto, el día de registro en hora de Perú.
 - Recepción puede eliminar pagos de reservas pendientes o canceladas previa confirmación. La eliminación se registra en la bitácora y la vista muestra el saldo actualizado.
 - El importe de un pago debe ser positivo y no superar el saldo de la reserva.

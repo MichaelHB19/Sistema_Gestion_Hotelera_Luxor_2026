@@ -246,6 +246,7 @@ export async function renderReservas(el) {
         ['Fecha', r => esc(r.creado)],
         ['Medio', r => esc(r.medio)],
         ['Monto', r => money(r.monto)],
+        ['Registrado por', r => esc(r.registrado_por ?? 'Sin responsable registrado')],
         ['Banco', r => esc(r.banco || '-')],
         ['N° Operación', r => esc(r.nro_operacion || '-')],
       ], ps) : '<p>Sin pagos registrados.</p>'}</div>`;

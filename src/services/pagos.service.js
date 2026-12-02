@@ -20,7 +20,7 @@ export function createPagosService(db, { get, all, log }, reservas) {
           JOIN huespedes h ON h.id = r.huesped_id
         )
         SELECT id, reserva_id, monto, medio, banco, fecha_operacion, nro_operacion,
-               creado, estado_reserva, huesped, fecha
+               creado, registrado_por, estado_reserva, huesped, fecha
         FROM consulta
         WHERE (? = '' OR instr(lower(huesped), lower(?)) > 0 OR instr(lower(documento), lower(?)) > 0)
           AND (? = '' OR fecha >= ?)
@@ -41,10 +41,12 @@ export function createPagosService(db, { get, all, log }, reservas) {
         const r = reservas.obtener(reserva_id);
         if (r.estado === 'Cancelada') throw conflict('La reserva está cancelada');
         if (monto > r.saldo + 1e-9) throw conflict(`El monto excede el saldo (S/ ${r.saldo})`);
-        const x = db.prepare('INSERT INTO pagos (reserva_id,monto,medio,banco,fecha_operacion,nro_operacion) VALUES (?,?,?,?,?,?)')
-          .run(reserva_id, monto, d.medio, d.banco ?? null, d.fecha_operacion ?? null, d.nro_operacion ?? null);
-        log(u.usuario, 'pago.registrar', `reserva=${reserva_id} S/${monto} ${d.medio}`);
-        return get('SELECT * FROM pagos WHERE id=?', x.lastInsertRowid);
+        const { lastInsertRowid: pagoId } = db.prepare(`
+          INSERT INTO pagos (reserva_id,monto,medio,banco,fecha_operacion,nro_operacion,registrado_por)
+          VALUES (?,?,?,?,?,?,?)
+        `).run(reserva_id, monto, d.medio, d.banco ?? null, d.fecha_operacion ?? null, d.nro_operacion ?? null, u.usuario);
+        log(u.usuario, 'pago.registrar', `pago=${pagoId} reserva=${reserva_id} S/${monto} ${d.medio}`);
+        return get('SELECT * FROM pagos WHERE id=?', pagoId);
       });
     },
     eliminar(id, u) {

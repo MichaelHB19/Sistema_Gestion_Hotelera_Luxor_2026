@@ -66,6 +66,7 @@ export async function renderPagos(el) {
         <dt>Huésped</dt><dd>${esc(p.huesped)}</dd>
         <dt>Fecha</dt><dd>${esc(p.fecha)}</dd>
         <dt>Medio y monto</dt><dd>${esc(p.medio)} · ${money(p.monto)}</dd>
+        <dt>Registrado por</dt><dd>${esc(p.registrado_por ?? 'Sin responsable registrado')}</dd>
         <dt>Banco</dt><dd>${esc(p.banco || '—')}</dd>
         <dt>N.º de operación</dt><dd>${esc(p.nro_operacion || '—')}</dd>
       </dl>

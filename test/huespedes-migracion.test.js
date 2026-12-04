@@ -28,6 +28,7 @@ test('migra huéspedes de una base anterior y conserva la relación con reservas
         procedencia TEXT, contacto TEXT
       );
       INSERT INTO huespedes VALUES (33,'Alicia Flores','09123456','Arequipa','912345678');
+      ALTER TABLE reservas DROP COLUMN tarifa;
       INSERT INTO reservas (id,huesped_id,habitacion_id,entrada,salida)
         VALUES (71,33,1,'2040-03-10','2040-03-12');
     `);
@@ -42,12 +43,16 @@ test('migra huéspedes de una base anterior y conserva la relación con reservas
   assert.equal(consulta.s, 200);
   assert.deepEqual(consulta.d, [{
     id: 33, nombres: 'Alicia Flores', documento: '09123456',
-    procedencia: 'Arequipa', contacto: '912345678', tipo_documento: null,
+    procedencia: 'Arequipa', contacto: '912345678', apellidos: null, tipo_documento: null,
   }]);
   const historial = await entorno.call('GET', 'huespedes/33/historial', null, token);
   assert.equal(historial.s, 200);
   assert.equal(historial.d[0].id, 71);
   assert.equal(historial.d[0].huesped_id, 33);
+  const reserva = await entorno.call('GET', 'reservas/71', null, token);
+  assert.equal(reserva.d.tarifa, 60);
+  assert.equal((await entorno.call('PUT', 'habitaciones/1', { precio: 45 }, token)).s, 200);
+  assert.equal((await entorno.call('GET', 'reservas/71', null, token)).d.total, 120);
   const duplicado = await entorno.call('POST', 'huespedes', {
     nombres: 'Alicia Flores', tipo_documento: 'dni', documento: '09123456',
   }, token);

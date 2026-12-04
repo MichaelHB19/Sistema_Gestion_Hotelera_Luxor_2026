@@ -10,6 +10,25 @@ let env;
 before(async () => { env = await crearEntornoPrueba(); });
 after(() => env.srv.close());
 
+test('rechaza una fecha de transferencia inexistente sin registrar un pago', async () => {
+  const token = env.tk.rec;
+  const h = await env.call('POST', 'huespedes', {
+    nombres: 'Ana Vega', documento: '88990011', tipo_documento: 'dni',
+  }, token);
+  assert.equal(h.s, 201);
+  const r = await env.call('POST', 'reservas', {
+    huesped_id: h.d.id, habitacion_id: 1, entrada: '2044-02-25', salida: '2044-02-26',
+  }, token);
+  assert.equal(r.s, 201);
+  const ruta = `pagos/reserva/${r.d.id}`;
+  const datos = { monto: 10, medio: 'transferencia', banco: 'Banco', nro_operacion: '123456' };
+  const valida = { ...datos, fecha_operacion: '2044-02-29' };
+  assert.equal((await env.call('POST', ruta, valida, env.tk.admin)).s, 403);
+  assert.equal((await env.call('POST', ruta, { ...datos, fecha_operacion: '2044-02-30' }, token)).s, 400);
+  assert.deepEqual(await env.call('GET', ruta, null, env.tk.admin), { s: 200, d: [] });
+  assert.equal((await env.call('POST', ruta, valida, token)).s, 201);
+});
+
 test('atribuye cada abono a la cuenta de la sesión incluso si luego se elimina la cuenta', async () => {
   const rec = env.tk.rec;
   const admin = env.tk.admin;

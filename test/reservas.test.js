@@ -148,6 +148,39 @@ test('protege los pagos, permisos y reservas con check-in al editar', async () =
   assert.equal((await env.call('GET', ruta, null, token)).d.habitacion_id, 1);
 });
 
+test('el cambio de tarifa de una habitación solo afecta las reservas nuevas', async () => {
+  const token = env.tk.rec;
+  const huesped = await registrarHuesped('Luis Vera', '47215902');
+  const reserva = await crearReserva(huesped, 5, '2049-07-10', '2049-07-11');
+  assert.equal((await env.call('POST', `pagos/reserva/${reserva.id}`, {
+    monto: reserva.total, medio: 'efectivo',
+  }, token)).s, 201);
+  assert.equal((await env.call('PUT', 'habitaciones/5', { precio: 10 }, token)).s, 200);
+  const guardada = (await env.call('GET', `reservas/${reserva.id}`, null, token)).d;
+  assert.deepEqual([guardada.total, guardada.saldo], [reserva.total, 0]);
+  const listado = (await env.call('GET', `reservas?criterio=${reserva.id}`, null, token)).d;
+  assert.deepEqual([listado[0].total, listado[0].saldo], [reserva.total, 0]);
+  const nueva = await crearReserva(huesped, 5, '2049-07-12', '2049-07-13');
+  assert.equal(nueva.total, 10);
+});
+
+test('una estadía iniciada conserva su reserva y bloquea la habitación ante una cancelación', async () => {
+  const token = env.tk.rec;
+  const huesped = await registrarHuesped('Celia Vera', '47215901');
+  const reserva = await crearReserva(huesped, 2, '2048-07-10', '2048-07-12');
+  const ruta = `reservas/${reserva.id}`;
+  assert.equal((await env.call('POST', `${ruta}/confirmar`, null, token)).s, 201);
+  assert.equal((await env.call('POST', `checkin/${reserva.id}`, null, token)).s, 201);
+  try {
+    assert.equal((await env.call('POST', `${ruta}/cancelar`, null, token)).s, 409);
+    assert.equal((await env.call('GET', ruta, null, token)).d.estado, 'Confirmada');
+    const libres = await env.call('GET', 'habitaciones/libres?entrada=2048-07-10&salida=2048-07-12', null, token);
+    assert.equal(libres.d.some(h => h.id === 2), false);
+  } finally {
+    await env.call('POST', `checkout/${reserva.id}`, null, token);
+  }
+});
+
 test('rechaza rangos inválidos y devuelve un listado vacío si no hay coincidencias', async () => {
   const token = env.tk.admin;
   for (const rango of [

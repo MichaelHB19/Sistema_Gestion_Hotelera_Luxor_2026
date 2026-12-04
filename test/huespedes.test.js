@@ -2,6 +2,26 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearEntornoPrueba } from './helpers.js';
 
+test('la consulta exige criterio, ordena por apellidos y permite leer la ficha', async t => {
+  const { call, tk, srv } = await crearEntornoPrueba();
+  t.after(() => new Promise(resolve => srv.close(resolve)));
+  const alta = async (nombres, apellidos, documento) => {
+    const r = await call('POST', 'huespedes', { nombres, apellidos, documento, tipo_documento: 'pasaporte' }, tk.rec);
+    assert.equal(r.s, 201);
+    return r.d;
+  };
+  const z = await alta('Ana', 'Zea Torres', 'CONS-01');
+  const a = await alta('Bruno', 'Álvarez Soto', 'CONS-02');
+  assert.equal((await call('GET', 'huespedes/consulta?criterio=%20', null, tk.admin)).s, 400);
+  const listado = await call('GET', 'huespedes/consulta?tipo_documento=pasaporte', null, tk.admin);
+  assert.deepEqual(listado.d.map(h => h.id), [a.id, z.id]);
+  assert.deepEqual((await call('GET', 'huespedes/consulta?criterio=alvarez', null, tk.admin)).d.map(h => h.id), [a.id]);
+  const detalle = await call('GET', `huespedes/${a.id}`, null, tk.admin);
+  assert.equal(detalle.s, 200);
+  assert.equal(detalle.d.apellidos, 'Álvarez Soto');
+  assert.equal((await call('GET', `huespedes/${a.id}`, null)).s, 401);
+});
+
 let env;
 before(async () => { env = await crearEntornoPrueba(); });
 after(() => env.srv.close());

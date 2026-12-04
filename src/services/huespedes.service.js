@@ -3,6 +3,9 @@ import { tx } from '../db/connection.js';
 import { DIA } from './helpers.js';
 
 const TIPOS_DOCUMENTO = ['dni', 'pasaporte', 'carne_extranjeria'];
+const ordenar = new Intl.Collator('es', { sensitivity: 'base' });
+const normalizar = texto => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const validarApellidos = valor => valor == null || valor === '' ? null : validarNombres(valor);
 
 function validarNombres(valor) {
   const nombres = typeof valor === 'string' ? valor.trim() : '';
@@ -13,7 +16,23 @@ function validarNombres(valor) {
 }
 
 export function createHuespedesService(db, { get, all, log }) {
-  return {
+  const huespedes = {
+    obtener(id) {
+      const h = get('SELECT * FROM huespedes WHERE id=?', id);
+      if (!h) throw notFound('Huésped no encontrado');
+      return h;
+    },
+    consultar({ criterio = '', tipo_documento } = {}) {
+      const consulta = normalizar(criterio.trim());
+      if (!consulta && !tipo_documento) throw bad('Indica un nombre, apellido, documento o tipo de documento');
+      return huespedes.listar({ tipo_documento }).filter(h =>
+        normalizar(h.documento).startsWith(consulta) ||
+        normalizar(`${h.nombres} ${h.apellidos ?? ''}`).includes(consulta),
+      ).sort((a, b) =>
+        ordenar.compare(a.apellidos ?? a.nombres, b.apellidos ?? b.nombres) ||
+        ordenar.compare(a.nombres, b.nombres) || a.id - b.id,
+      );
+    },
     listar({ documento, tipo_documento } = {}) {
       const filtros = [];
       const valores = [];
@@ -40,12 +59,13 @@ export function createHuespedesService(db, { get, all, log }) {
       }
       const documento = numero.toUpperCase();
       const nombres = validarNombres(d.nombres);
+      const apellidos = validarApellidos(d.apellidos);
       return tx(db, () => {
         const existente = get('SELECT 1 FROM huespedes WHERE documento=? AND (tipo_documento=? OR tipo_documento IS NULL)',
           documento, tipo);
         if (existente) throw conflict('Ya existe un huésped con ese documento');
-        const r = db.prepare('INSERT INTO huespedes (nombres,documento,procedencia,contacto,tipo_documento) VALUES (?,?,?,?,?)')
-          .run(nombres, documento, d.procedencia ?? null, d.contacto ?? null, tipo);
+        const r = db.prepare('INSERT INTO huespedes (nombres,documento,procedencia,contacto,tipo_documento,apellidos) VALUES (?,?,?,?,?,?)')
+          .run(nombres, documento, d.procedencia ?? null, d.contacto ?? null, tipo, apellidos);
         log(u.usuario, 'huesped.crear', documento);
         return get('SELECT * FROM huespedes WHERE id=?', r.lastInsertRowid);
       });
@@ -56,8 +76,9 @@ export function createHuespedesService(db, { get, all, log }) {
       if (!d || typeof d !== 'object' || Array.isArray(d)) throw bad('Datos del huésped inválidos');
       const n = { ...h, ...d };
       if (Object.hasOwn(d, 'nombres')) n.nombres = validarNombres(d.nombres);
-      db.prepare('UPDATE huespedes SET nombres=?,procedencia=?,contacto=? WHERE id=?')
-        .run(n.nombres, n.procedencia, n.contacto, id);
+      if (Object.hasOwn(d, 'apellidos')) n.apellidos = validarApellidos(n.apellidos);
+      db.prepare('UPDATE huespedes SET nombres=?,procedencia=?,contacto=?,apellidos=? WHERE id=?')
+        .run(n.nombres, n.procedencia, n.contacto, n.apellidos, id);
       log(u.usuario, 'huesped.editar', String(id));
       return get('SELECT * FROM huespedes WHERE id=?', id);
     },
@@ -70,4 +91,5 @@ export function createHuespedesService(db, { get, all, log }) {
       );
     },
   };
+  return huespedes;
 }

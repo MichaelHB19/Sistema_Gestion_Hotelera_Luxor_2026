@@ -66,11 +66,11 @@ const acciones = r => {
   if (!esRecep()) return detalle + ver;
   return ({
     Pendiente: `<button data-act="reservas/${r.id}/confirmar">Confirmar</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>`,
-    Confirmada: `<button data-act="checkin/${r.id}">Check-in</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>`,
+    Confirmada: r.editable ? `<button data-act="checkin/${r.id}">Check-in</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>` : '',
     Concluida: '',
     Cancelada: '',
   }[r.estado])
-    + (r.estado === 'Confirmada' ? `<button class="sec" data-act="checkout/${r.id}">Check-out</button>` : '')
+    + (r.estado === 'Confirmada' && !r.editable ? `<button class="sec" data-act="checkout/${r.id}">Check-out</button>` : '')
     + (r.estado !== 'Cancelada' && r.saldo > 0 ? `<button class="sec" data-pagar="${r.id}" data-saldo="${r.saldo}">Pago</button>` : '')
     + (r.editable ? `<button class="sec" data-editar-reserva="${r.id}">Editar</button>` : '')
     + detalle + ver;
@@ -80,9 +80,11 @@ const opciones = (items, actual) => items.map(([valor, etiqueta]) =>
   `<option value="${esc(valor)}"${String(valor) === String(actual) ? ' selected' : ''}>${esc(etiqueta)}</option>`
 ).join('');
 
+const nombreCompleto = h => h.apellidos ? `${h.nombres} ${h.apellidos}` : h.nombres;
+
 function camposReserva(huespedes, habitaciones, r = {}, prefijo = '') {
   const hs = huespedes.map(h => [
-    h.id, `${h.nombres} (${tiposDocumento[h.tipo_documento] ?? 'Documento'} ${h.documento})`,
+    h.id, `${nombreCompleto(h)} (${tiposDocumento[h.tipo_documento] ?? 'Documento'} ${h.documento})`,
   ]);
   const hb = habitaciones.map(h => [h.id, `${h.numero} ${h.tipo} ${money(h.precio)}`]);
   return `
@@ -107,7 +109,7 @@ function camposReserva(huespedes, habitaciones, r = {}, prefijo = '') {
 export async function renderReservas(el) {
   initModalPago();
   const [rs, hs, hb] = await Promise.all([api('GET', 'reservas'), api('GET', 'huespedes'), api('GET', 'habitaciones')]);
-  const huespedes = new Map(hs.map(h => [h.id, h.nombres]));
+  const huespedes = new Map(hs.map(h => [h.id, nombreCompleto(h)]));
   const habitaciones = new Map(hb.map(h => [h.id, h.numero]));
 
   el.innerHTML = `${esRecep() ? `<form id="form-crear-reserva" class="card"><h2>Nueva reserva</h2>

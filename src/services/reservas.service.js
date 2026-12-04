@@ -63,7 +63,8 @@ export function createReservasService(db, { get, all, log, conSaldo }) {
       if (busqueda) {
         filtros.push(`(CAST(r.id AS TEXT)=? OR instr(lower(h.numero), lower(?))>0 OR EXISTS (
           SELECT 1 FROM huespedes hu WHERE hu.id=r.huesped_id
-          AND (instr(lower(hu.nombres), lower(?))>0 OR instr(lower(hu.documento), lower(?))>0)
+          AND (instr(lower(trim(hu.nombres || ' ' || COALESCE(hu.apellidos, ''))), lower(?))>0
+            OR instr(lower(hu.documento), lower(?))>0)
         ))`);
         valores.push(busqueda, busqueda, busqueda, busqueda);
       }
@@ -78,7 +79,7 @@ export function createReservasService(db, { get, all, log, conSaldo }) {
           ON p.reserva_id=r.id
         ${donde} ORDER BY ${orden}`, ...valores);
       return filas.map(({ precio_habitacion, pagado, editable, ...r }) => {
-        const total = noches(r.entrada, r.salida) * precio_habitacion;
+        const total = noches(r.entrada, r.salida) * (r.tarifa ?? precio_habitacion);
         return { ...r, editable: Boolean(editable), total, pagado, saldo: total - pagado };
       });
     },
@@ -91,9 +92,9 @@ export function createReservasService(db, { get, all, log, conSaldo }) {
     crear(d, u) {
       const datos = validarReserva(d);
       return tx(db, () => {
-        validarDisponibilidad(datos);
-        const r = db.prepare('INSERT INTO reservas (huesped_id,habitacion_id,entrada,salida,origen,comision,num_huespedes,tipo_estadia) VALUES (?,?,?,?,?,?,?,?)')
-          .run(...CAMPOS_RESERVA.map(campo => datos[campo]));
+        const h = validarDisponibilidad(datos);
+        const r = db.prepare('INSERT INTO reservas (huesped_id,habitacion_id,entrada,salida,origen,comision,num_huespedes,tipo_estadia,tarifa) VALUES (?,?,?,?,?,?,?,?,?)')
+          .run(...CAMPOS_RESERVA.map(campo => datos[campo]), h.precio);
         log(u.usuario, 'reserva.crear', String(r.lastInsertRowid));
         return reservas.obtener(r.lastInsertRowid);
       });
@@ -111,12 +112,13 @@ export function createReservasService(db, { get, all, log, conSaldo }) {
           throw conflict('No se puede cambiar el huésped de una reserva con pagos');
         }
         const h = validarDisponibilidad(datos, id);
-        if (noches(datos.entrada, datos.salida) * h.precio + 1e-9 < r.pagado) {
+        const tarifa = datos.habitacion_id === r.habitacion_id ? r.tarifa ?? h.precio : h.precio;
+        if (noches(datos.entrada, datos.salida) * tarifa + 1e-9 < r.pagado) {
           throw conflict('El importe de la reserva no puede ser menor que los pagos registrados');
         }
         db.prepare(`UPDATE reservas SET huesped_id=?,habitacion_id=?,entrada=?,salida=?,origen=?,
-          comision=?,num_huespedes=?,tipo_estadia=? WHERE id=?`)
-          .run(...CAMPOS_RESERVA.map(campo => datos[campo]), id);
+          comision=?,num_huespedes=?,tipo_estadia=?,tarifa=? WHERE id=?`)
+          .run(...CAMPOS_RESERVA.map(campo => datos[campo]), tarifa, id);
         log(u.usuario, 'reserva.editar', String(id));
         return reservas.obtener(id);
       });
@@ -129,13 +131,13 @@ export function createReservasService(db, { get, all, log, conSaldo }) {
       return reservas.obtener(id);
     },
     cancelar(id, u) {
-      const r = reservas.obtener(id);
-      if (!['Pendiente', 'Confirmada'].includes(r.estado)) {
-        throw conflict(`No se puede cancelar una reserva ${r.estado}`);
-      }
-      db.prepare("UPDATE reservas SET estado='Cancelada' WHERE id=?").run(id);
-      log(u.usuario, 'reserva.cancelar', String(id));
-      return reservas.obtener(id);
+      return tx(db, () => {
+        const r = reservas.obtener(id);
+        if (!r.editable) throw conflict('Solo se pueden cancelar reservas pendientes o confirmadas sin check-in');
+        db.prepare("UPDATE reservas SET estado='Cancelada' WHERE id=?").run(id);
+        log(u.usuario, 'reserva.cancelar', String(id));
+        return reservas.obtener(id);
+      });
     },
   };
 

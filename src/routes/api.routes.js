@@ -4,6 +4,8 @@ import { autenticarYAutorizar } from '../middlewares/auth.js';
 export function createApiHandler(S) {
   const rutas = [
     ['GET', 'huespedes', c => S.huespedes.listar(c.q)],
+    ['GET', 'huespedes/consulta', c => S.huespedes.consultar(c.q)],
+    ['GET', 'huespedes/:id', c => S.huespedes.obtener(+c.p.id)],
     ['POST', 'huespedes', c => S.huespedes.crear(c.b, c.u)],
     ['PUT', 'huespedes/:id', c => S.huespedes.editar(+c.p.id, c.b, c.u)],
     ['GET', 'huespedes/:id/historial', c => S.huespedes.historial(+c.p.id)],

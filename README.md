@@ -162,9 +162,13 @@ Reglas principales de la versión actual:
 
 - El registro exige tipo y número de documento. El DNI usa ocho dígitos. El pasaporte y el carné de extranjería admiten letras y números, con guiones entre grupos. La clave es única por tipo y número y se muestra en solo lectura al editar.
 - Al abrir una base anterior se conservan los huéspedes, sus documentos y sus reservas. Los huéspedes que carecen de tipo aparecen como **Sin tipo registrado** y bloquean un alta con el mismo número.
-- En **Huéspedes → Editar**, recepción actualiza nombres, departamento y contacto. El nombre admite letras y espacios.
+- En **Huéspedes**, la consulta requiere un nombre, apellido, documento o tipo documental. Ordena por apellidos y permite abrir la ficha en solo lectura. Los perfiles anteriores conservan su nombre completo como criterio de orden cuando falta el apellido separado.
+- En **Huéspedes → Editar**, recepción actualiza nombres, apellidos, departamento y contacto. Los nombres y apellidos admiten letras y espacios.
+- El historial de huéspedes indica el total de reservas y muestra 50 por página. **Anterior** y **Siguiente** recorren el historial completo.
 - Las reservas pendientes o confirmadas bloquean las fechas de la habitación para evitar solapamientos.
 - Recepción puede editar reservas pendientes o confirmadas que aún no tengan check-in. Al guardar se comprueba la disponibilidad excluyendo la reserva editada y se recalculan el importe y el saldo. Si hay pagos, se conserva el huésped y el importe debe cubrir lo abonado.
+- Al reservar se guarda la tarifa de la habitación. Un cambio posterior de precio aplica a las altas futuras. Al mover una reserva a otra habitación se toma su tarifa vigente. La migración inicial usa el precio de la habitación que consta en la base al actualizarla.
+- La cancelación se permite antes del check-in. Una estadía iniciada se finaliza con check-out.
 - Las estadías por horas usan la misma fecha de entrada y salida y se facturan como una unidad de la tarifa de la habitación.
 - El check-in requiere una reserva confirmada y una habitación que esté libre de ocupación y mantenimiento.
 - El check-out puede realizarse con saldo pendiente; el sistema informa el importe por cobrar.
@@ -172,6 +176,7 @@ Reglas principales de la versión actual:
 - Cada nuevo abono conserva el nombre de usuario de la sesión que lo registró, incluso si después se elimina esa cuenta. La bitácora incluye el identificador del pago y las vistas de pagos y reservas muestran el responsable. Los pagos de bases anteriores se conservan y aparecen como **Sin responsable registrado**.
 - La vista **Pagos** combina filtros por nombre o documento del huésped, rango de fechas y medio. Ordena los resultados por fecha descendente y permite abrir el detalle en solo lectura. Usa la fecha de operación cuando está disponible y, en su defecto, el día de registro en hora de Perú.
 - Recepción puede eliminar pagos de reservas pendientes o canceladas previa confirmación. La eliminación se registra en la bitácora y la vista muestra el saldo actualizado.
+- La transferencia y Yape requieren una fecha de operación válida en el calendario.
 - El importe de un pago debe ser positivo y no superar el saldo de la reserva.
 - Un pago solo puede eliminarse si la reserva está pendiente o cancelada; la operación queda registrada en bitácora.
 - Una habitación con reservas activas futuras queda bloqueada para pasar a mantenimiento.

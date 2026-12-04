@@ -24,7 +24,7 @@ export function createDbHelpers(db) {
   const all = (sql, ...p) => db.prepare(sql).all(...p);
 
   const totalReserva = r =>
-    noches(r.entrada, r.salida) * get('SELECT precio FROM habitaciones WHERE id=?', r.habitacion_id).precio;
+    noches(r.entrada, r.salida) * (r.tarifa ?? get('SELECT precio FROM habitaciones WHERE id=?', r.habitacion_id).precio);
   const pagado = id => get('SELECT COALESCE(SUM(monto),0) s FROM pagos WHERE reserva_id=?', id).s;
   const conSaldo = r => {
     const total = totalReserva(r);

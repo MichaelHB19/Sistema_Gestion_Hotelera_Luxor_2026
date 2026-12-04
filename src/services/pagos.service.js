@@ -14,7 +14,8 @@ export function createPagosService(db, { get, all, log }, reservas) {
       const criterio = huesped.trim();
       return all(`
         WITH consulta AS (
-          SELECT p.*, r.estado AS estado_reserva, h.nombres AS huesped, h.documento,
+          SELECT p.*, r.estado AS estado_reserva,
+                 trim(h.nombres || ' ' || COALESCE(h.apellidos, '')) AS huesped, h.documento,
                  COALESCE(date(p.fecha_operacion), date(p.creado, '-5 hours')) AS fecha
           FROM pagos p JOIN reservas r ON r.id = p.reserva_id
           JOIN huespedes h ON h.id = r.huesped_id
@@ -37,6 +38,7 @@ export function createPagosService(db, { get, all, log }, reservas) {
         throw bad('Medio de pago inválido (sin tarjeta ni pasarelas)');
       }
       if (d.medio !== 'efectivo') req(d, 'banco', 'fecha_operacion', 'nro_operacion');
+      if (d.fecha_operacion != null && !esFecha(d.fecha_operacion)) throw bad('Fecha de operación inválida');
       return tx(db, () => {
         const r = reservas.obtener(reserva_id);
         if (r.estado === 'Cancelada') throw conflict('La reserva está cancelada');

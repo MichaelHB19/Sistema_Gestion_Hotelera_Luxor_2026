@@ -1,23 +1,26 @@
-import { $, api, esRecep, esc, msg, table, form, state, tiposDocumento } from '../api.js';
+import { $, api, esRecep, esc, msg, table, form, tiposDocumento } from '../api.js';
 
 const opcionesDocumento = Object.entries(tiposDocumento)
   .map(([tipo, etiqueta]) => `<option value="${tipo}">${esc(etiqueta)}</option>`).join('');
 
 const tablaH = hs => table([
   ['Nombres', r => esc(r.nombres)],
+  ['Apellidos', r => esc(r.apellidos ?? 'Sin registrar')],
   ['Tipo de documento', r => esc(tiposDocumento[r.tipo_documento] ?? 'Sin tipo registrado')],
   ['Documento de Identidad', r => esc(r.documento)],
   ['Departamento', r => esc(r.procedencia)],
   ['Contacto', r => esc(r.contacto)],
-  ['Acciones', r => `<button class="sec" data-hist="${r.id}">Historial</button>
+  ['Acciones', r => `<button class="sec" data-detalle-huesped="${r.id}">Ver ficha</button>
+    <button class="sec" data-hist="${r.id}">Historial</button>
     ${esRecep() ? `<button class="sec" data-editar-huesped="${r.id}">Editar</button>` : ''}`],
 ], hs);
 
 export async function renderHuespedes(el) {
-  let huespedes = await api('GET', 'huespedes');
+  let huespedes = [];
   el.innerHTML = `<div class="card"><h2>Huéspedes</h2>
     ${esRecep() ? `<div>
       <input id="nombres" placeholder="Nombres">
+      <input id="apellidos" aria-label="Apellidos" placeholder="Apellidos">
       <label for="tipo_documento">Tipo de documento</label>
       <select id="tipo_documento"><option value="">Seleccionar</option>${opcionesDocumento}</select>
       <input id="documento" placeholder="Documento de Identidad">
@@ -26,22 +29,34 @@ export async function renderHuespedes(el) {
       <button id="btn-crear-huesped">Registrar</button>
     </div>` : ''}
     <div>
-      <input id="busca" placeholder="Buscar por documento de identidad">
+      <input id="busca" aria-label="Nombre, apellido o documento" placeholder="Nombre, apellido o documento">
       <label for="busca-tipo-documento">Tipo de documento</label>
       <select id="busca-tipo-documento"><option value="">Todos</option>${opcionesDocumento}</select>
       <button class="sec" id="btn-buscar-huesped">Buscar</button>
     </div>
-    <div id="lista">${tablaH(huespedes)}</div>
-  </div><div id="edicion-huesped"></div><div id="hist"></div>`;
+    <div id="lista">Ingresa un criterio o selecciona un tipo de documento.</div>
+  </div><div id="detalle-huesped"></div><div id="edicion-huesped"></div><div id="hist"></div>`;
 
   const buscador = el.querySelector('#busca');
   const filtroTipo = el.querySelector('#busca-tipo-documento');
   const lista = el.querySelector('#lista');
   const panel = el.querySelector('#edicion-huesped');
+  const detalle = el.querySelector('#detalle-huesped');
+  let criteriosActivos;
+  const mostrarResultados = async criterios => {
+    const resultados = await api('GET', `huespedes/consulta?${criterios}`);
+    criteriosActivos = criterios;
+    huespedes = resultados;
+    lista.innerHTML = resultados.length ? tablaH(resultados) : '<p>No se encontraron huéspedes.</p>';
+    detalle.replaceChildren();
+  };
   const buscar = async () => {
-    const criterios = new URLSearchParams({ documento: buscador.value, tipo_documento: filtroTipo.value });
-    huespedes = await api('GET', `huespedes?${criterios}`);
-    lista.innerHTML = tablaH(huespedes);
+    const criterio = buscador.value.trim();
+    if (!criterio && !filtroTipo.value) {
+      msg('Ingresa un criterio o selecciona un tipo de documento', false);
+      return;
+    }
+    await mostrarResultados(new URLSearchParams({ criterio, tipo_documento: filtroTipo.value }));
   };
 
   const abrirEdicion = (huesped, boton) => {
@@ -51,6 +66,7 @@ export async function renderHuespedes(el) {
         <div class="field"><label for="editar-tipo-documento">Tipo de documento</label><input id="editar-tipo-documento" value="${esc(tiposDocumento[huesped.tipo_documento] ?? 'Sin tipo registrado')}" readonly></div>
         <div class="field"><label for="editar-documento">Documento de identidad</label><input id="editar-documento" value="${esc(huesped.documento)}" readonly></div>
         <div class="field"><label for="editar-nombres">Nombres</label><input id="editar-nombres" name="nombres" value="${esc(huesped.nombres)}" required></div>
+        <div class="field"><label for="editar-apellidos">Apellidos</label><input id="editar-apellidos" name="apellidos" value="${esc(huesped.apellidos)}"></div>
         <div class="field"><label for="editar-procedencia">Departamento</label><input id="editar-procedencia" name="procedencia" value="${esc(huesped.procedencia)}"></div>
         <div class="field"><label for="editar-contacto">Contacto</label><input id="editar-contacto" name="contacto" value="${esc(huesped.contacto)}"></div>
         <button type="submit" id="btn-guardar-huesped">Guardar cambios</button>
@@ -67,7 +83,7 @@ export async function renderHuespedes(el) {
     editor.addEventListener('submit', async e => {
       e.preventDefault();
       const datos = Object.fromEntries(new FormData(editor));
-      for (const campo of ['procedencia', 'contacto']) {
+      for (const campo of ['apellidos', 'procedencia', 'contacto']) {
         if (datos[campo] === (huesped[campo] ?? '')) delete datos[campo];
       }
       guardar.disabled = true;
@@ -81,33 +97,83 @@ export async function renderHuespedes(el) {
       if (!el.isConnected) return;
       if (editor.isConnected) panel.replaceChildren();
       msg('Cambios guardados');
-      await buscar();
+      await mostrarResultados(criteriosActivos);
       if (!panel.firstElementChild) (lista.querySelector(`[data-editar-huesped="${huesped.id}"]`) ?? buscador).focus();
     });
   };
 
   $('#btn-crear-huesped')?.addEventListener('click', async () => {
-    await api('POST', 'huespedes', form(['nombres', 'tipo_documento', 'documento', 'procedencia', 'contacto']));
+    const h = await api('POST', 'huespedes', form(['nombres', 'apellidos', 'tipo_documento', 'documento', 'procedencia', 'contacto']));
+    for (const campo of ['nombres', 'apellidos', 'tipo_documento', 'documento', 'procedencia', 'contacto']) {
+      el.querySelector(`#${campo}`).value = '';
+    }
+    buscador.value = h.documento;
+    filtroTipo.value = h.tipo_documento;
+    await buscar();
     msg('Guardado');
-    state.onRefresh();
   });
 
   $('#btn-buscar-huesped').addEventListener('click', buscar);
   buscador.addEventListener('keydown', e => { if (e.key === 'Enter') buscar(); });
 
   el.addEventListener('click', async e => {
-    const { editarHuesped, hist } = e.target.dataset;
+    const { editarHuesped, hist, detalleHuesped } = e.target.dataset;
+    if (detalleHuesped) {
+      const h = await api('GET', `huespedes/${detalleHuesped}`);
+      detalle.innerHTML = `<section class="card" aria-labelledby="titulo-detalle-huesped">
+        <h3 id="titulo-detalle-huesped" tabindex="-1">Ficha del huésped</h3>
+        <dl>
+          <dt>Nombres</dt><dd>${esc(h.nombres)}</dd>
+          <dt>Apellidos</dt><dd>${esc(h.apellidos ?? 'Sin registrar')}</dd>
+          <dt>Documento</dt><dd>${esc(tiposDocumento[h.tipo_documento] ?? 'Sin tipo registrado')} ${esc(h.documento)}</dd>
+          <dt>Departamento</dt><dd>${esc(h.procedencia)}</dd>
+          <dt>Contacto</dt><dd>${esc(h.contacto)}</dd>
+        </dl>
+        <button class="sec" id="cerrar-detalle-huesped">Cerrar</button>
+      </section>`;
+      detalle.querySelector('h3').focus();
+      detalle.querySelector('button').addEventListener('click', () => {
+        detalle.replaceChildren();
+        e.target.focus();
+      });
+      return;
+    }
     if (editarHuesped && esRecep()) {
       const huesped = huespedes.find(h => h.id === Number(editarHuesped));
       if (huesped) abrirEdicion(huesped, e.target);
       return;
     }
     if (!hist) return;
-    const h = await api('GET', `huespedes/${hist}/historial`);
-    $('#hist').innerHTML = `<div class="card"><h3>Historial (3 años)</h3>${table([
-      ['Hab.', r => esc(r.numero)],
-      ['Fechas', r => `${esc(r.entrada)} → ${esc(r.salida)}`],
-      ['Estado', r => esc(r.estado)],
-    ], h)}</div>`;
+    const historial = await api('GET', `huespedes/${hist}/historial`);
+    const visor = el.querySelector('#hist');
+    if (!visor) return;
+    const porPagina = 50;
+    let pagina = 0;
+    visor.innerHTML = `<section class="card" aria-labelledby="titulo-historial">
+      <h3 id="titulo-historial">Historial (3 años)</h3>
+      <p id="rango-historial" role="status"></p>
+      <div id="tabla-historial" data-total="${historial.length}"></div>
+      <button type="button" class="sec" id="historial-anterior">Anterior</button>
+      <button type="button" class="sec" id="historial-siguiente">Siguiente</button>
+    </section>`;
+    const salida = visor.querySelector('#tabla-historial');
+    const rango = visor.querySelector('#rango-historial');
+    const anterior = visor.querySelector('#historial-anterior');
+    const siguiente = visor.querySelector('#historial-siguiente');
+    const actualizar = () => {
+      const inicio = pagina * porPagina;
+      const fin = Math.min(inicio + porPagina, historial.length);
+      rango.textContent = historial.length ? `${inicio + 1}–${fin} de ${historial.length} reservas` : 'Sin reservas en el historial';
+      salida.innerHTML = table([
+        ['Hab.', r => esc(r.numero)],
+        ['Fechas', r => `${esc(r.entrada)} → ${esc(r.salida)}`],
+        ['Estado', r => esc(r.estado)],
+      ], historial.slice(inicio, fin));
+      anterior.disabled = pagina === 0;
+      siguiente.disabled = fin >= historial.length;
+    };
+    anterior.addEventListener('click', () => { pagina--; actualizar(); });
+    siguiente.addEventListener('click', () => { pagina++; actualizar(); });
+    actualizar();
   });
 }

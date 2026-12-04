@@ -2,7 +2,7 @@ import { tx } from './connection.js';
 
 const HUESPEDES = `(
   id INTEGER PRIMARY KEY, nombres TEXT NOT NULL, documento TEXT NOT NULL COLLATE NOCASE,
-  procedencia TEXT, contacto TEXT,
+  procedencia TEXT, contacto TEXT, apellidos TEXT,
   tipo_documento TEXT CHECK (tipo_documento IN ('dni','pasaporte','carne_extranjeria')),
   UNIQUE (tipo_documento, documento)
 )`;
@@ -61,6 +61,7 @@ export function initSchema(db) {
       origen TEXT NOT NULL DEFAULT 'directo',
       num_huespedes INTEGER NOT NULL DEFAULT 1 CHECK (num_huespedes > 0),
       tipo_estadia TEXT NOT NULL DEFAULT 'noche' CHECK (tipo_estadia IN ('noche','horas')),
+      tarifa REAL CHECK (tarifa > 0),
       comision REAL NOT NULL DEFAULT 0,
       creado TEXT NOT NULL DEFAULT (datetime('now')));
     CREATE TABLE IF NOT EXISTS checkins (
@@ -82,5 +83,19 @@ export function initSchema(db) {
     CREATE INDEX IF NOT EXISTS ix_pagos_reserva ON pagos(reserva_id);
   `);
   migrarIdentificacionHuespedes(db);
+  const apellidos = db.prepare("SELECT 1 FROM pragma_table_info('huespedes') WHERE name='apellidos'");
+  if (!apellidos.get()) {
+    tx(db, () => {
+      if (!apellidos.get()) db.exec('ALTER TABLE huespedes ADD COLUMN apellidos TEXT');
+    });
+  }
   migrarResponsablePagos(db);
+  const tarifa = db.prepare("SELECT 1 FROM pragma_table_info('reservas') WHERE name='tarifa'");
+  if (!tarifa.get()) {
+    tx(db, () => {
+      if (tarifa.get()) return;
+      db.exec(`ALTER TABLE reservas ADD COLUMN tarifa REAL CHECK (tarifa > 0);
+        UPDATE reservas SET tarifa=(SELECT precio FROM habitaciones WHERE id=reservas.habitacion_id)`);
+    });
+  }
 }

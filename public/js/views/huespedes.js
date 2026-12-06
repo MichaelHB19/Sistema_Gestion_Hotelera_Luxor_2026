@@ -17,25 +17,64 @@ const tablaH = hs => table([
 
 export async function renderHuespedes(el) {
   let huespedes = [];
-  el.innerHTML = `<div class="card"><h2>Huéspedes</h2>
-    ${esRecep() ? `<div>
-      <input id="nombres" placeholder="Nombres">
-      <input id="apellidos" aria-label="Apellidos" placeholder="Apellidos">
-      <label for="tipo_documento">Tipo de documento</label>
-      <select id="tipo_documento"><option value="">Seleccionar</option>${opcionesDocumento}</select>
-      <input id="documento" placeholder="Documento de Identidad">
-      <input id="procedencia" placeholder="Departamento">
-      <input id="contacto" placeholder="Contacto">
-      <button id="btn-crear-huesped">Registrar</button>
-    </div>` : ''}
-    <div>
-      <input id="busca" aria-label="Nombre, apellido o documento" placeholder="Nombre, apellido o documento">
-      <label for="busca-tipo-documento">Tipo de documento</label>
-      <select id="busca-tipo-documento"><option value="">Todos</option>${opcionesDocumento}</select>
-      <button class="sec" id="btn-buscar-huesped">Buscar</button>
+  el.innerHTML = `
+    <div class="page-header">
+      <h2>Huéspedes</h2>
+      <p>Registra nuevos clientes o consulta su ficha de contacto e historial de estancias.</p>
     </div>
-    <div id="lista">Ingresa un criterio o selecciona un tipo de documento.</div>
-  </div><div id="detalle-huesped"></div><div id="edicion-huesped"></div><div id="hist"></div>`;
+
+    ${esRecep() ? `<section class="card">
+      <h3 class="section-title">Registrar nuevo huésped</h3>
+      <div class="form-grid-3">
+        <div class="field">
+          <label for="nombres">Nombres</label>
+          <input id="nombres" placeholder="Nombres">
+        </div>
+        <div class="field">
+          <label for="apellidos">Apellidos</label>
+          <input id="apellidos" aria-label="Apellidos" placeholder="Apellidos">
+        </div>
+        <div class="field">
+          <label for="procedencia">Departamento</label>
+          <input id="procedencia" placeholder="Departamento">
+        </div>
+        <div class="field">
+          <label for="tipo_documento">Tipo de documento</label>
+          <select id="tipo_documento"><option value="">Seleccionar</option>${opcionesDocumento}</select>
+        </div>
+        <div class="field">
+          <label for="documento">Documento de Identidad</label>
+          <input id="documento" placeholder="Documento de Identidad">
+        </div>
+        <div class="field">
+          <label for="contacto">Contacto</label>
+          <input id="contacto" placeholder="Contacto">
+        </div>
+        <div class="form-actions">
+          <button id="btn-crear-huesped">Registrar</button>
+        </div>
+      </div>
+    </section>` : ''}
+
+    <section class="card">
+      <h3 class="section-title">Directorio y búsqueda</h3>
+      <div class="search-bar">
+        <div class="field search-main">
+          <label for="busca">Criterio de búsqueda</label>
+          <input id="busca" aria-label="Nombre, apellido o documento" placeholder="Nombre, apellido o documento">
+        </div>
+        <div class="field search-filter">
+          <label for="busca-tipo-documento">Tipo de documento</label>
+          <select id="busca-tipo-documento"><option value="">Todos</option>${opcionesDocumento}</select>
+        </div>
+        <button class="sec" id="btn-buscar-huesped">Buscar</button>
+      </div>
+      <div id="lista" class="results-box">Ingresa un criterio o selecciona un tipo de documento.</div>
+    </section>
+
+    <div id="detalle-huesped"></div>
+    <div id="edicion-huesped"></div>
+    <div id="hist"></div>`;
 
   const buscador = el.querySelector('#busca');
   const filtroTipo = el.querySelector('#busca-tipo-documento');
@@ -43,13 +82,15 @@ export async function renderHuespedes(el) {
   const panel = el.querySelector('#edicion-huesped');
   const detalle = el.querySelector('#detalle-huesped');
   let criteriosActivos;
+
   const mostrarResultados = async criterios => {
     const resultados = await api('GET', `huespedes/consulta?${criterios}`);
     criteriosActivos = criterios;
     huespedes = resultados;
-    lista.innerHTML = resultados.length ? tablaH(resultados) : '<p>No se encontraron huéspedes.</p>';
+    lista.innerHTML = resultados.length ? tablaH(resultados) : 'No se encontraron huéspedes.';
     detalle.replaceChildren();
   };
+
   const buscar = async () => {
     const criterio = buscador.value.trim();
     if (!criterio && !filtroTipo.value) {
@@ -61,16 +102,18 @@ export async function renderHuespedes(el) {
 
   const abrirEdicion = (huesped, boton) => {
     panel.innerHTML = `<form id="form-editar-huesped" class="card" aria-labelledby="titulo-editar-huesped">
-      <h3 id="titulo-editar-huesped">Editar huésped</h3>
-      <div class="form-row">
+      <h3 id="titulo-editar-huesped" class="section-title">Editar huésped</h3>
+      <div class="form-grid-3">
         <div class="field"><label for="editar-tipo-documento">Tipo de documento</label><input id="editar-tipo-documento" value="${esc(tiposDocumento[huesped.tipo_documento] ?? 'Sin tipo registrado')}" readonly></div>
         <div class="field"><label for="editar-documento">Documento de identidad</label><input id="editar-documento" value="${esc(huesped.documento)}" readonly></div>
         <div class="field"><label for="editar-nombres">Nombres</label><input id="editar-nombres" name="nombres" value="${esc(huesped.nombres)}" required></div>
         <div class="field"><label for="editar-apellidos">Apellidos</label><input id="editar-apellidos" name="apellidos" value="${esc(huesped.apellidos)}"></div>
         <div class="field"><label for="editar-procedencia">Departamento</label><input id="editar-procedencia" name="procedencia" value="${esc(huesped.procedencia)}"></div>
         <div class="field"><label for="editar-contacto">Contacto</label><input id="editar-contacto" name="contacto" value="${esc(huesped.contacto)}"></div>
-        <button type="submit" id="btn-guardar-huesped">Guardar cambios</button>
-        <button type="button" id="btn-cancelar-edicion-huesped" class="sec">Cancelar</button>
+        <div class="form-actions">
+          <button type="button" id="btn-cancelar-edicion-huesped" class="sec">Cancelar</button>
+          <button type="submit" id="btn-guardar-huesped">Guardar cambios</button>
+        </div>
       </div>
     </form>`;
     const editor = panel.querySelector('form');
@@ -121,13 +164,13 @@ export async function renderHuespedes(el) {
     if (detalleHuesped) {
       const h = await api('GET', `huespedes/${detalleHuesped}`);
       detalle.innerHTML = `<section class="card" aria-labelledby="titulo-detalle-huesped">
-        <h3 id="titulo-detalle-huesped" tabindex="-1">Ficha del huésped</h3>
-        <dl>
-          <dt>Nombres</dt><dd>${esc(h.nombres)}</dd>
-          <dt>Apellidos</dt><dd>${esc(h.apellidos ?? 'Sin registrar')}</dd>
-          <dt>Documento</dt><dd>${esc(tiposDocumento[h.tipo_documento] ?? 'Sin tipo registrado')} ${esc(h.documento)}</dd>
-          <dt>Departamento</dt><dd>${esc(h.procedencia)}</dd>
-          <dt>Contacto</dt><dd>${esc(h.contacto)}</dd>
+        <h3 id="titulo-detalle-huesped" class="section-title" tabindex="-1">Ficha del huésped</h3>
+        <dl class="detail-grid">
+          <div class="detail-item"><dt>Nombres</dt><dd>${esc(h.nombres)}</dd></div>
+          <div class="detail-item"><dt>Apellidos</dt><dd>${esc(h.apellidos ?? 'Sin registrar')}</dd></div>
+          <div class="detail-item"><dt>Documento</dt><dd>${esc(tiposDocumento[h.tipo_documento] ?? 'Sin tipo registrado')} ${esc(h.documento)}</dd></div>
+          <div class="detail-item"><dt>Departamento</dt><dd>${esc(h.procedencia)}</dd></div>
+          <div class="detail-item"><dt>Contacto</dt><dd>${esc(h.contacto)}</dd></div>
         </dl>
         <button class="sec" id="cerrar-detalle-huesped">Cerrar</button>
       </section>`;
@@ -150,11 +193,13 @@ export async function renderHuespedes(el) {
     const porPagina = 50;
     let pagina = 0;
     visor.innerHTML = `<section class="card" aria-labelledby="titulo-historial">
-      <h3 id="titulo-historial">Historial (3 años)</h3>
+      <h3 id="titulo-historial" class="section-title">Historial (3 años)</h3>
       <p id="rango-historial" role="status"></p>
       <div id="tabla-historial" data-total="${historial.length}"></div>
-      <button type="button" class="sec" id="historial-anterior">Anterior</button>
-      <button type="button" class="sec" id="historial-siguiente">Siguiente</button>
+      <div style="margin-top: 12px; display: flex; gap: 8px;">
+        <button type="button" class="sec" id="historial-anterior">Anterior</button>
+        <button type="button" class="sec" id="historial-siguiente">Siguiente</button>
+      </div>
     </section>`;
     const salida = visor.querySelector('#tabla-historial');
     const rango = visor.querySelector('#rango-historial');

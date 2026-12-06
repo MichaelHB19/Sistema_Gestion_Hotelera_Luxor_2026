@@ -1,29 +1,98 @@
 import { api, esRecep, esc, msg, table, form, state } from '../api.js';
 
+const badgeRol = rol => {
+  const esAdmin = String(rol ?? '').toLowerCase() === 'administrador';
+  return `<span class="badge-status ${esAdmin ? 'badge-admin' : 'badge-recep'}">${esc(rol)}</span>`;
+};
+
 export async function renderUsuarios(el) {
   const [us, b] = await Promise.all([api('GET', 'usuarios'), api('GET', 'bitacora')]);
 
-  el.innerHTML = `<div class="card"><h2>Usuarios y roles</h2>
-    ${!esRecep() ? `<div>
-      <input id="nombre" placeholder="Nombre">
-      <input id="usuario" placeholder="Usuario">
-      <input id="password" type="password" placeholder="Contraseña (8+)">
-      <select id="rol"><option>recepcionista<option>administrador</select>
-      <button id="btn-crear-usuario">Crear</button>
-    </div>` : ''}
-    ${table([
-      ['Usuario', r => esc(r.usuario)],
-      ['Nombre', r => esc(r.nombre)],
-      ['Rol', r => esc(r.rol)],
-      ['', r => !esRecep() ? `<button class="red" data-del="${r.id}">Eliminar</button>` : ''],
-    ], us)}
-  </div>
-  <div class="card"><h2>Bitácora</h2>${table([
-    ['Fecha', r => esc(r.fecha)],
-    ['Usuario', r => esc(r.usuario)],
-    ['Acción', r => esc(r.accion)],
-    ['Detalle', r => esc(r.detalle)],
-  ], b)}</div>`;
+  const tablaBitacora = items => items.length
+    ? table([
+      ['Fecha', r => `<span style="white-space:nowrap; color:#475569;">${esc(r.fecha)}</span>`],
+      ['Usuario', r => `<strong>${esc(r.usuario)}</strong>`],
+      ['Acción', r => `<span class="code-tag">${esc(r.accion)}</span>`],
+      ['Detalle', r => esc(r.detalle)],
+    ], items)
+    : 'No hay eventos que coincidan con el filtro.';
+
+  el.innerHTML = `
+    <div class="page-header">
+      <h2>Usuarios y Auditoría</h2>
+      <p>Administra las cuentas del personal, permisos por rol y el registro histórico de operaciones.</p>
+    </div>
+
+    ${!esRecep() ? `<section class="card">
+      <h3 class="section-title">Registrar nuevo usuario</h3>
+      <div class="form-grid-4">
+        <div class="field">
+          <label for="nombre">Nombre completo</label>
+          <input id="nombre" placeholder="Nombre">
+        </div>
+        <div class="field">
+          <label for="usuario">Usuario de acceso</label>
+          <input id="usuario" placeholder="Usuario">
+        </div>
+        <div class="field">
+          <label for="password">Contraseña</label>
+          <input id="password" type="password" placeholder="Contraseña (8+)">
+        </div>
+        <div class="field">
+          <label for="rol">Rol asignado</label>
+          <select id="rol">
+            <option value="recepcionista">recepcionista</option>
+            <option value="administrador">administrador</option>
+          </select>
+        </div>
+        <div class="form-actions">
+          <button id="btn-crear-usuario">Crear</button>
+        </div>
+      </div>
+    </section>` : ''}
+
+    <section class="card">
+      <h3 class="section-title">Usuarios y roles</h3>
+      <div class="results-box">
+        ${table([
+          ['Usuario', r => `<strong>${esc(r.usuario)}</strong>`],
+          ['Nombre', r => esc(r.nombre)],
+          ['Rol', r => badgeRol(r.rol)],
+          ['Acciones', r => !esRecep() ? `<button class="red" data-del="${r.id}">Eliminar</button>` : ''],
+        ], us)}
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 class="section-title">Bitácora de auditoría</h3>
+      <div class="search-bar">
+        <div class="field search-main">
+          <label for="filtro-bitacora">Filtrar eventos</label>
+          <input id="filtro-bitacora" type="search" placeholder="Filtrar por usuario, acción o detalle...">
+        </div>
+      </div>
+      <p id="contador-bitacora" class="status-line">${b.length} ${b.length === 1 ? 'evento registrado' : 'eventos registrados'}</p>
+      <div id="lista-bitacora" class="results-box table-scroll">
+        ${tablaBitacora(b)}
+      </div>
+    </section>`;
+
+  const filtroBitacora = el.querySelector('#filtro-bitacora');
+  const listaBitacora = el.querySelector('#lista-bitacora');
+  const contadorBitacora = el.querySelector('#contador-bitacora');
+
+  filtroBitacora?.addEventListener('input', () => {
+    const q = filtroBitacora.value.trim().toLowerCase();
+    const filtrados = q
+      ? b.filter(r =>
+        String(r.usuario ?? '').toLowerCase().includes(q)
+        || String(r.accion ?? '').toLowerCase().includes(q)
+        || String(r.detalle ?? '').toLowerCase().includes(q)
+        || String(r.fecha ?? '').toLowerCase().includes(q))
+      : b;
+    contadorBitacora.textContent = `${filtrados.length} de ${b.length} eventos`;
+    listaBitacora.innerHTML = tablaBitacora(filtrados);
+  });
 
   el.querySelector('#btn-crear-usuario')?.addEventListener('click', async () => {
     await api('POST', 'usuarios', form(['nombre', 'usuario', 'password', 'rol']));
@@ -35,6 +104,7 @@ export async function renderUsuarios(el) {
     const id = e.target.dataset.del;
     if (!id || !confirm('¿Eliminar?')) return;
     await api('DELETE', `usuarios/${id}`);
+    msg('Usuario eliminado');
     state.onRefresh();
   });
 }

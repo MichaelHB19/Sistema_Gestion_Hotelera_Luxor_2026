@@ -1,8 +1,15 @@
 # Hotel Luxor PMS — Sistema de Gestión Hotelera
 
-Sistema web para la gestión operativa y administrativa del **Hotel Luxor**. La versión **1.0.0** organiza la aplicación en capas de presentación, servicios y persistencia, con módulos separados por responsabilidad.
+Sistema web para la gestión operativa y administrativa del **Hotel Luxor**. La versión **2.1.0** organiza la aplicación en capas de presentación, servicios y persistencia, con módulos separados por responsabilidad e interfaz administrativa modernizada.
 
 El servidor utiliza HTTP nativo de **Node.js**, la base de datos usa **SQLite** mediante `node:sqlite` y la interfaz está construida con **HTML, CSS y JavaScript modular**. El proyecto utiliza módulos ES y funciona con la biblioteca estándar de Node.js, sin dependencias externas de npm.
+
+## Novedades de la Versión 2.1.0
+
+- **Rediseño integral de interfaz (`public/`):** Estructura uniforme con tarjetas KPI en tiempo real, mapa visual (rack) del estado de habitaciones, grillas alineadas de formularios, píldoras de estado y barra lateral con iconografía vectorial.
+- **Módulo dedicado de Pagos (`pagos.js`):** Vista independiente para consultar, filtrar y auditar abonos, manteniendo el modal de cobro rápido en dos columnas desde Reservas.
+- **Control visual de disponibilidad:** Interruptor deslizante (switch) con confirmación inmediata para alternar habitaciones entre *Disponible* y *Mantenimiento*.
+- **Reportes ejecutivos y auditoría:** Resumen de cuentas por cobrar, atajos rápidos de fechas, barras de participación por medio de pago, vista imprimible y filtrado instantáneo en la bitácora.
 
 ## Integrantes del Equipo
 
@@ -69,6 +76,7 @@ Sistema_Gestion_Hotelera_Luxor_2026/
 │           ├── huespedes.js
 │           ├── habitaciones.js
 │           ├── reservas.js
+│           ├── pagos.js
 │           ├── reportes.js
 │           └── usuarios.js
 ├── src/
@@ -99,7 +107,10 @@ Sistema_Gestion_Hotelera_Luxor_2026/
     ├── helpers.js
     ├── auth.test.js
     ├── roles.test.js
+    ├── huespedes.test.js
+    ├── huespedes-migracion.test.js
     ├── reservas.test.js
+    ├── reservas-listado.test.js
     └── pagos.test.js
 ```
 
@@ -107,17 +118,17 @@ Sistema_Gestion_Hotelera_Luxor_2026/
 
 ### Archivos de la raíz
 
-- **`package.json`**: Define la versión, el uso de módulos ES y los comandos `npm start` y `npm test`.
+- **`package.json`**: Define la versión (`2.1.0`), el uso de módulos ES y los comandos `npm start` y `npm test`.
 - **`.gitignore`**: Excluye las bases de datos `*.db`, sus archivos auxiliares `*.db-wal` y `*.db-shm`, y el directorio `respaldos/`.
 - **`README.md`**: Describe la estructura, la ejecución y las funcionalidades de esta versión.
 
 ### Capa de Presentación (`public/`)
 
-- **`public/index.html`**: Contiene el acceso al sistema, la navegación, el área de vistas y el modal de pagos.
-- **`public/css/styles.css`**: Define los estilos de formularios, tablas, tarjetas y componentes modales.
+- **`public/index.html`**: Contiene el acceso al sistema, la navegación lateral, el área de vistas y el modal de pagos en dos columnas.
+- **`public/css/styles.css`**: Define el sistema visual completo: grillas responsivas, tarjetas KPI, interruptores de estado, píldoras de roles/estados, barra lateral con iconos SVG y estilos de impresión.
 - **`public/js/app.js`**: Inicializa la aplicación, organiza la navegación entre vistas y gestiona el inicio y cierre de sesión.
 - **`public/js/api.js`**: Centraliza las peticiones HTTP mediante `fetch`, el token de sesión y las utilidades de interfaz.
-- **`public/js/views/`**: Separa las vistas de tablero, huéspedes, habitaciones, reservas, reportes y usuarios. La vista de reservas integra los pagos, el check-in y el check-out.
+- **`public/js/views/`**: Separa las siete vistas del sistema (`tablero.js`, `huespedes.js`, `habitaciones.js`, `reservas.js`, `pagos.js`, `reportes.js` y `usuarios.js`). La vista de reservas integra además los cobros rápidos, el check-in y el check-out.
 
 ### Capa HTTP y Control de Acceso (`src/`)
 

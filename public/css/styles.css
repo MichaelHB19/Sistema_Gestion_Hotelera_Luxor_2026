@@ -184,3 +184,31 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
   padding-top: 12px;
   border-top: 1px solid #f1f5f9;
 }
+
+/* Tarjetas KPI de resumen (Reportes y Tablero) */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 850px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+.kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.kpi-card .kpi-label { font-size: 12.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; }
+.kpi-card .kpi-value { display: block; font-size: 24px; font-weight: 700; color: #0f172a; margin-top: 6px; }
+.kpi-card .kpi-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
+.kpi-card.kpi-warn .kpi-value { color: #d97706; }
+.kpi-card.kpi-ok .kpi-value { color: #16a34a; }
+
+/* Atajos de fecha y barras de distribución financiera */
+.quick-dates { display: flex; gap: 6px; align-items: center; }
+.quick-dates button { height: 38px; padding: 0 11px; font-size: 12.5px; background: #e2e8f0; color: #334155; }
+.quick-dates button:hover { background: #cbd5e1; }
+
+.fin-summary { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; margin-top: 14px; }
+.fin-summary span { font-size: 13.5px; color: #475569; font-weight: 600; }
+.fin-summary strong { font-size: 20px; color: #0f172a; }
+
+.bar-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+.bar-fill { height: 100%; background: #2563eb; border-radius: 999px; }
+
+@media print {
+  nav, .no-print { display: none !important; }
+  main { margin-left: 0; padding: 0; max-width: 100%; }
+}

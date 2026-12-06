@@ -159,3 +159,28 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
   clip: rect(0, 0, 0, 0);
   border: 0;
 }
+
+/* Grilla de 4 columnas (para formularios de 8 campos como Reservas) */
+.form-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 14px; }
+@media (max-width: 900px) { .form-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+
+/* Badges adicionales para estados de Reserva */
+.badge-pendiente { background: #fef3c7; color: #92400e; }
+.badge-confirmada { background: #dbeafe; color: #1e40af; }
+.badge-concluida { background: #dcfce7; color: #166534; }
+.badge-cancelada { background: #fee2e2; color: #991b1b; }
+
+.status-line { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: #475569; }
+
+/* Badges para medios de pago */
+.badge-efectivo { background: #dcfce7; color: #166534; }
+.badge-transferencia { background: #dbeafe; color: #1e40af; }
+.badge-yape { background: #f3e8ff; color: #6b21a8; }
+
+.card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}

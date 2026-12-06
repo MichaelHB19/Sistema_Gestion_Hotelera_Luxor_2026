@@ -60,6 +60,16 @@ function initModalPago() {
   });
 }
 
+const badgeReserva = estado => {
+  const clase = {
+    Pendiente: 'badge-pendiente',
+    Confirmada: 'badge-confirmada',
+    Concluida: 'badge-concluida',
+    Cancelada: 'badge-cancelada',
+  }[estado] ?? '';
+  return `<span class="badge-status ${clase}">${esc(estado)}</span>`;
+};
+
 const acciones = r => {
   const ver = `<button class="sec" data-ver="${r.id}">Ver pagos</button>`;
   const detalle = `<button class="sec" data-detalle-reserva="${r.id}">Ver reserva</button>`;
@@ -112,43 +122,66 @@ export async function renderReservas(el) {
   const huespedes = new Map(hs.map(h => [h.id, nombreCompleto(h)]));
   const habitaciones = new Map(hb.map(h => [h.id, h.numero]));
 
-  el.innerHTML = `${esRecep() ? `<form id="form-crear-reserva" class="card"><h2>Nueva reserva</h2>
-    <div class="form-row">
-      ${camposReserva(hs, hb)}
-      <button id="btn-crear-reserva">Reservar</button>
-    </div></form>` : ''}
+  el.innerHTML = `
+    <div class="page-header">
+      <h2>Reservas</h2>
+      <p>Gestiona el calendario de alojamiento, check-in, check-out y pagos asociados.</p>
+    </div>
+
+    ${esRecep() ? `<form id="form-crear-reserva" class="card">
+      <h3 class="section-title">Nueva reserva</h3>
+      <div class="form-grid-4">
+        ${camposReserva(hs, hb)}
+        <div class="form-actions">
+          <button id="btn-crear-reserva">Reservar</button>
+        </div>
+      </div>
+    </form>` : ''}
+
     <div id="panel-reserva"></div>
-    <div class="card"><h2>Reservas</h2>
-      <form id="filtros-reservas" class="form-row">
-        <div class="field"><label for="filtro-reservas-criterio">N.º de reserva, huésped, documento o habitación</label>
-          <input id="filtro-reservas-criterio" name="criterio" type="search"></div>
-        <div class="field"><label for="filtro-reservas-estado">Estado</label>
+
+    <section class="card">
+      <h3 class="section-title">Listado y filtros de reservas</h3>
+      <form id="filtros-reservas" class="search-bar">
+        <div class="field search-main">
+          <label for="filtro-reservas-criterio">N.º de reserva, huésped, documento o habitación</label>
+          <input id="filtro-reservas-criterio" name="criterio" type="search" placeholder="Buscar reserva...">
+        </div>
+        <div class="field search-filter">
+          <label for="filtro-reservas-estado">Estado</label>
           <select id="filtro-reservas-estado" name="estado">
             <option value="">Todos</option><option value="Pendiente">Pendiente</option>
             <option value="Confirmada">Confirmada</option><option value="Cancelada">Cancelada</option>
             <option value="Concluida">Concluida</option>
-          </select></div>
-        <div class="field"><label for="filtro-reservas-desde">Desde</label>
-          <input id="filtro-reservas-desde" name="desde" type="date"></div>
-        <div class="field"><label for="filtro-reservas-hasta">Hasta</label>
-          <input id="filtro-reservas-hasta" name="hasta" type="date"></div>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filtro-reservas-desde">Desde</label>
+          <input id="filtro-reservas-desde" name="desde" type="date">
+        </div>
+        <div class="field">
+          <label for="filtro-reservas-hasta">Hasta</label>
+          <input id="filtro-reservas-hasta" name="hasta" type="date">
+        </div>
         <button id="btn-filtrar-reservas">Filtrar</button>
         <button id="btn-limpiar-reservas" type="reset" class="sec">Limpiar</button>
       </form>
-      <p id="resultado-reservas" role="status"></p>
-      <div id="lista-reservas"></div>
-    </div><div id="pagosDetalle"></div>`;
+      <p id="resultado-reservas" class="status-line" role="status"></p>
+      <div id="lista-reservas" class="results-box"></div>
+    </section>
+
+    <div id="pagosDetalle"></div>`;
 
   const lista = el.querySelector('#lista-reservas');
   const resultado = el.querySelector('#resultado-reservas');
   const panel = el.querySelector('#panel-reserva');
   const filtro = el.querySelector('#filtros-reservas');
   const columnas = [
-    ['#', r => r.id],
+    ['#', r => `<strong>#${r.id}</strong>`],
     ['Huésped', r => esc(huespedes.get(r.huesped_id))],
     ['Hab.', r => esc(habitaciones.get(r.habitacion_id))],
     ['Fechas', r => `${esc(r.entrada)} → ${esc(r.salida)}`],
-    ['Estado', r => esc(r.estado)],
+    ['Estado', r => badgeReserva(r.estado)],
     ['Total', r => money(r.total)],
     ['Saldo', r => money(r.saldo)],
     ['Acciones', r => acciones(r)],
@@ -157,7 +190,7 @@ export async function renderReservas(el) {
     resultado.textContent = reservas.length
       ? `${reservas.length} ${reservas.length === 1 ? 'reserva' : 'reservas'}`
       : 'No se encontraron reservas.';
-    lista.innerHTML = reservas.length ? table(columnas, reservas) : '';
+    lista.innerHTML = reservas.length ? table(columnas, reservas) : 'Sin registros para mostrar.';
   }
   let filtroActivo = '';
   let consultas = 0;
@@ -193,14 +226,14 @@ export async function renderReservas(el) {
 
   function mostrarDetalle(r, disparador) {
     panel.innerHTML = `<section class="card" aria-labelledby="titulo-detalle-reserva">
-      <h3 id="titulo-detalle-reserva" tabindex="-1">Reserva #${r.id}</h3>
-      <dl>
-        <dt>Huésped</dt><dd>${esc(huespedes.get(r.huesped_id))}</dd>
-        <dt>Habitación</dt><dd>${esc(habitaciones.get(r.habitacion_id))}</dd>
-        <dt>Estadía</dt><dd>${esc(r.entrada)} → ${esc(r.salida)} · ${esc(r.tipo_estadia)} · ${esc(r.num_huespedes)} ${r.num_huespedes === 1 ? 'huésped' : 'huéspedes'}</dd>
-        <dt>Estado</dt><dd>${esc(r.estado)}</dd>
-        <dt>Origen y comisión</dt><dd>${esc(r.origen)} · ${money(r.comision)}</dd>
-        <dt>Importes</dt><dd>Total ${money(r.total)} · Pagado ${money(r.pagado)} · Saldo ${money(r.saldo)}</dd>
+      <h3 id="titulo-detalle-reserva" class="section-title" tabindex="-1">Reserva #${r.id}</h3>
+      <dl class="detail-grid">
+        <div class="detail-item"><dt>Huésped</dt><dd>${esc(huespedes.get(r.huesped_id))}</dd></div>
+        <div class="detail-item"><dt>Habitación</dt><dd>${esc(habitaciones.get(r.habitacion_id))}</dd></div>
+        <div class="detail-item"><dt>Estadía</dt><dd>${esc(r.entrada)} → ${esc(r.salida)} · ${esc(r.tipo_estadia)} · ${esc(r.num_huespedes)} ${r.num_huespedes === 1 ? 'huésped' : 'huéspedes'}</dd></div>
+        <div class="detail-item"><dt>Estado</dt><dd>${badgeReserva(r.estado)}</dd></div>
+        <div class="detail-item"><dt>Origen y comisión</dt><dd>${esc(r.origen)} · ${money(r.comision)}</dd></div>
+        <div class="detail-item"><dt>Importes</dt><dd>Total ${money(r.total)} · Pagado ${money(r.pagado)} · Saldo ${money(r.saldo)}</dd></div>
       </dl>
       <button id="btn-cerrar-detalle-reserva" class="sec">Cerrar</button>
     </section>`;
@@ -210,12 +243,14 @@ export async function renderReservas(el) {
 
   function mostrarEdicion(r, disparador) {
     panel.innerHTML = `<form id="form-editar-reserva" class="card" aria-labelledby="titulo-editar-reserva">
-      <h3 id="titulo-editar-reserva">Editar reserva #${r.id}</h3>
-      ${r.pagado > 0 ? '<p>El huésped se conserva porque la reserva ya tiene pagos.</p>' : ''}
-      <div class="form-row">
+      <h3 id="titulo-editar-reserva" class="section-title">Editar reserva #${r.id}</h3>
+      ${r.pagado > 0 ? '<p class="status-line">El huésped se conserva porque la reserva ya tiene pagos.</p>' : ''}
+      <div class="form-grid-4">
         ${camposReserva(hs, hb, r, 'editar-')}
-        <button id="btn-guardar-reserva">Guardar cambios</button>
-        <button id="btn-cancelar-edicion-reserva" type="button" class="sec">Descartar cambios</button>
+        <div class="form-actions">
+          <button id="btn-cancelar-edicion-reserva" type="button" class="sec">Descartar cambios</button>
+          <button id="btn-guardar-reserva">Guardar cambios</button>
+        </div>
       </div>
     </form>`;
     const edicion = panel.querySelector('form');
@@ -244,14 +279,19 @@ export async function renderReservas(el) {
       else mostrarDetalle(r, e.target);
     } else if (ver) {
       const ps = await api('GET', `pagos/reserva/${ver}`);
-      $('#pagosDetalle').innerHTML = `<div class="card"><h3>Pagos de reserva #${ver}</h3>${ps.length ? table([
-        ['Fecha', r => esc(r.creado)],
-        ['Medio', r => esc(r.medio)],
-        ['Monto', r => money(r.monto)],
-        ['Registrado por', r => esc(r.registrado_por ?? 'Sin responsable registrado')],
-        ['Banco', r => esc(r.banco || '-')],
-        ['N° Operación', r => esc(r.nro_operacion || '-')],
-      ], ps) : '<p>Sin pagos registrados.</p>'}</div>`;
+      $('#pagosDetalle').innerHTML = `<section class="card">
+        <h3 class="section-title">Pagos de reserva #${ver}</h3>
+        <div class="results-box">
+          ${ps.length ? table([
+            ['Fecha', r => esc(r.creado)],
+            ['Medio', r => esc(r.medio)],
+            ['Monto', r => money(r.monto)],
+            ['Registrado por', r => esc(r.registrado_por ?? 'Sin responsable registrado')],
+            ['Banco', r => esc(r.banco || '-')],
+            ['N° Operación', r => esc(r.nro_operacion || '-')],
+          ], ps) : 'Sin pagos registrados.'}
+        </div>
+      </section>`;
     }
   });
 }

@@ -7,10 +7,11 @@
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
-  <div id="msg"></div>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <div id="msg" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <div id="modal-bg" class="hide">
-    <div id="modal-box">
+    <div id="modal-box" role="dialog" aria-modal="true" aria-labelledby="pago-titulo" aria-describedby="pago-saldo-info">
       <h3 id="pago-titulo">Registrar pago</h3>
       <div class="pay-grid">
         <div class="pay-left">
@@ -21,16 +22,25 @@
           <div class="pay-saldo" id="pago-saldo-info"></div>
         </div>
         <div>
-          <div class="field"><label>Tipo de pago</label></div>
-          <div class="pay-methods" id="pago-medios">
-            <button type="button" data-medio="efectivo" class="active">Efectivo</button>
-            <button type="button" data-medio="transferencia">Transferencia</button>
-            <button type="button" data-medio="yape">Yape</button>
+          <div class="field"><span class="field-label" id="pago-medios-label">Tipo de pago</span></div>
+          <div class="pay-methods" id="pago-medios" role="group" aria-labelledby="pago-medios-label">
+            <button type="button" data-medio="efectivo" class="active" aria-pressed="true">Efectivo</button>
+            <button type="button" data-medio="transferencia" aria-pressed="false">Transferencia</button>
+            <button type="button" data-medio="yape" aria-pressed="false">Yape</button>
           </div>
           <div id="pago-extra" class="pay-extra hide">
-            <input id="pago-banco" placeholder="Banco (ej. BCP, Interbank, Yape)">
-            <input id="pago-fecha" type="date" title="Fecha de operación">
-            <input id="pago-op" placeholder="N° de operación">
+            <div class="field">
+              <label for="pago-banco">Banco o billetera</label>
+              <input id="pago-banco" placeholder="Ej. BCP, Interbank, Yape" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pago-fecha">Fecha de operación</label>
+              <input id="pago-fecha" type="date">
+            </div>
+            <div class="field">
+              <label for="pago-op">N° de operación</label>
+              <input id="pago-op" placeholder="Código del voucher" autocomplete="off">
+            </div>
           </div>
         </div>
       </div>
@@ -41,20 +51,28 @@
     </div>
   </div>
 
-  <div id="login" class="card">
+  <form id="login" class="card" novalidate>
     <h2>Luxor PMS</h2>
-    <input id="u" placeholder="Usuario">
-    <input id="p" type="password" placeholder="Contraseña">
-    <button id="go">Ingresar</button>
-  </div>
+    <p class="login-sub">Sistema de gestión hotelera</p>
+    <div class="field">
+      <label for="u">Usuario</label>
+      <input id="u" name="usuario" placeholder="Usuario" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="p">Contraseña</label>
+      <input id="p" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    </div>
+    <button id="go" type="submit">Ingresar</button>
+  </form>
 
   <div id="app" class="hide">
-    <nav>
+    <nav aria-label="Navegación principal">
       <h1>Luxor</h1>
       <div id="menu"></div>
-      <a id="out">Salir</a>
+      <div id="sesion" class="sesion" aria-live="polite"></div>
+      <a id="out" href="#salir">Salir</a>
     </nav>
-    <main id="main"></main>
+    <main id="main" tabindex="-1"></main>
   </div>
 
   <script type="module" src="/js/app.js"></script>

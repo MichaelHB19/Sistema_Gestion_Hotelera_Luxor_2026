@@ -102,7 +102,8 @@ export async function renderUsuarios(el) {
 
   el.addEventListener('click', async e => {
     const id = e.target.dataset.del;
-    if (!id || !confirm('¿Eliminar?')) return;
+    const usuario = e.target.closest('tr')?.cells[0]?.textContent.trim();
+    if (!id || !confirm(`¿Eliminar la cuenta${usuario ? ` "${usuario}"` : ''}? La persona ya no podrá ingresar al sistema.`)) return;
     await api('DELETE', `usuarios/${id}`);
     msg('Usuario eliminado');
     state.onRefresh();

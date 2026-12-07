@@ -215,6 +215,21 @@ Las pruebas de integración utilizan `node:test`, SQLite en memoria y un servido
 | `test/pagos.test.js` | Medios de pago, límite de saldo, eliminación de pagos y restricciones de mantenimiento. |
 | `test/helpers.js` | Preparación del servidor, la base de datos y las sesiones de prueba. |
 
+## Calidad de la Interfaz (ISO/IEC 25010)
+
+La interfaz se alinea con la característica **capacidad de interacción** del modelo de calidad de producto **ISO/IEC 25010:2023** (antes llamada usabilidad), con los principios de diálogo de **ISO 9241-110:2020** y con el nivel **AA de WCAG 2.1** (la versión 2.0 de WCAG está publicada como ISO/IEC 40500:2012).
+
+| Subcaracterística ISO/IEC 25010 | Implementación en Luxor PMS | Principio ISO 9241-110 / criterio WCAG |
+| --- | --- | --- |
+| Operabilidad | El menú, los botones y el modal de pagos se manejan con teclado. El login se envía con Enter y el monto del pago se confirma con Enter. Cada vista tiene su dirección (`#reservas`), que se conserva al recargar. | Controlabilidad · WCAG 2.1.1, 2.4.3 |
+| Protección contra errores de usuario | El botón de una operación queda deshabilitado mientras se procesa, lo que evita pagos o registros duplicados por doble clic. Cancelar una reserva, eliminar un pago y eliminar un usuario piden confirmación con el detalle de la acción. El login vacío se rechaza antes de enviarse. | Tolerancia a errores · WCAG 3.3.1, 3.3.4 |
+| Autodescriptividad | La barra lateral muestra el usuario y el rol de la sesión. El título de la pestaña indica la vista actual y el menú marca la vista activa (`aria-current`). Los mensajes de error explican la causa y cómo continuar, incluida la sesión vencida y la falta de conexión. | Autodescriptividad · WCAG 2.4.2, 3.3.3 |
+| Inclusividad | Todos los campos tienen etiqueta visible asociada, incluidos el login y el modal de pagos. Los avisos se anuncian a lectores de pantalla (`role="status"` / `role="alert"`). El modal se declara como diálogo y retiene el foco. Hay un enlace "Saltar al contenido", foco visible en todo elemento operable y contraste de texto de al menos 4,5:1. Se respeta la preferencia de reducir animaciones. | Adecuación a la individualización · WCAG 1.3.1, 1.4.3, 2.4.1, 2.4.7, 4.1.2, 4.1.3 |
+| Reconocibilidad de adecuación y aprendizaje | Las siete vistas comparten una estructura (encabezado, tarjetas de formulario y listado) y usan los mismos colores de estado en reservas, habitaciones y pagos. | Conformidad con las expectativas · WCAG 3.2.3, 3.2.4 |
+| Compromiso del usuario | El diseño de tarjetas con indicadores, el mapa de habitaciones y los avisos breves se adaptan a pantallas de 390 px sin desplazamiento horizontal. | Compromiso del usuario · WCAG 1.4.10 |
+
+Las demás características del modelo se cubren en otras secciones: la seguridad, con los roles y la sesión (RNF-02); la fiabilidad, con los respaldos (RNF-04); la eficiencia de desempeño (RNF-03), y la adecuación funcional, con las pruebas automatizadas.
+
 ## Respaldos
 
 El servidor programa una copia diaria a las **00:00**, según la hora local del equipo, mientras el proceso está en ejecución. Las copias se guardan como `respaldos/luxor-AAAA-MM-DD.db`; una nueva copia del mismo día reemplaza la anterior.

@@ -6,7 +6,10 @@ let modalListo = false;
 
 function selMedio(m) {
   pagoMedio = m;
-  document.querySelectorAll('#pago-medios button').forEach(b => b.classList.toggle('active', b.dataset.medio === m));
+  document.querySelectorAll('#pago-medios button').forEach(b => {
+    b.classList.toggle('active', b.dataset.medio === m);
+    b.setAttribute('aria-pressed', String(b.dataset.medio === m));
+  });
   $('#pago-extra').classList.toggle('hide', m === 'efectivo');
   if (m === 'yape' && !$('#pago-banco').value) $('#pago-banco').value = 'Yape';
   if (m === 'transferencia' && $('#pago-banco').value === 'Yape') $('#pago-banco').value = '';
@@ -14,11 +17,28 @@ function selMedio(m) {
 
 function cerrarPago() {
   $('#modal-bg').classList.add('hide');
+  const origen = pago?.origen;
   pago = null;
+  if (origen?.isConnected) origen.focus();
+}
+
+// Mantiene el foco del teclado dentro del modal mientras está abierto.
+function atraparFoco(e) {
+  if (e.key !== 'Tab' || !pago) return;
+  const enfocables = [...$('#modal-box').querySelectorAll('input, button')].filter(x => x.offsetParent !== null && !x.disabled);
+  const primero = enfocables[0];
+  const ultimo = enfocables.at(-1);
+  if (e.shiftKey && document.activeElement === primero) {
+    e.preventDefault();
+    ultimo.focus();
+  } else if (!e.shiftKey && document.activeElement === ultimo) {
+    e.preventDefault();
+    primero.focus();
+  }
 }
 
 function abrirPago(id, saldo, actualizar) {
-  pago = { id, actualizar };
+  pago = { id, actualizar, origen: document.activeElement };
   $('#pago-titulo').textContent = `Registrar pago — Reserva #${id}`;
   $('#pago-saldo-info').textContent = `Saldo pendiente: ${money(saldo)}`;
   $('#pago-monto').value = Number(saldo).toFixed(2);
@@ -38,6 +58,8 @@ function initModalPago() {
   $('#modal-bg').addEventListener('click', e => { if (e.target.id === 'modal-bg') cerrarPago(); });
   $('#pago-cancelar').addEventListener('click', cerrarPago);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && pago) cerrarPago(); });
+  $('#modal-box').addEventListener('keydown', atraparFoco);
+  $('#pago-monto').addEventListener('keydown', e => { if (e.key === 'Enter') $('#pago-confirmar').click(); });
 
   $('#pago-medios').addEventListener('click', e => {
     const m = e.target.dataset.medio;
@@ -268,6 +290,9 @@ export async function renderReservas(el) {
   el.addEventListener('click', async e => {
     const { act, pagar, saldo, ver, editarReserva, detalleReserva } = e.target.dataset;
     if (act) {
+      const cancelar = act.endsWith('/cancelar');
+      const id = act.match(/\d+/)?.[0];
+      if (cancelar && !window.confirm(`¿Cancelar la reserva #${id}? La habitación quedará libre y la reserva no podrá reactivarse.`)) return;
       const r = await api('POST', act);
       msg(r.aviso || 'Listo', !r.aviso);
       await actualizar();

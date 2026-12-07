@@ -28,7 +28,7 @@ nav h1::after {
   display: block;
   font-size: 11px;
   font-weight: 500;
-  color: #64748b;
+  color: #94a3b8;
   margin-top: 3px;
   letter-spacing: 0.4px;
 }
@@ -50,6 +50,7 @@ nav a {
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
   transition: background 0.15s, color 0.15s;
 }
 
@@ -114,7 +115,7 @@ main { margin-left: 224px; padding: 28px 32px; max-width: 1140px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; padding: 10px 12px; background: #f8fafc; color: #475569; font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 2px solid #e2e8f0; }
 td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
-tbody tr:hover { background: #f8fafc; }
+tr:hover > td { background: #f8fafc; }
 
 /* Controles de formulario y botones */
 input, select, button { font: inherit; padding: 8px 11px; margin: 0; border-radius: 6px; }
@@ -149,9 +150,13 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 /* Clases previas conservadas */
 .kpi { display: inline-block; min-width: 150px; margin: 0 12px 8px 0; }
 .kpi b { display: block; font-size: 24px; }
-#msg { position: fixed; right: 16px; top: 16px; padding: 10px 14px; border-radius: 6px; display: none; color: #fff; z-index: 200; }
-#login { max-width: 320px; margin: 12vh auto; display: flex; flex-direction: column; gap: 10px; }
-#login h2 { margin: 0 0 6px; text-align: center; }
+#msg { position: fixed; right: 16px; top: 16px; max-width: min(420px, calc(100vw - 32px)); padding: 11px 16px; border-radius: 8px; display: none; color: #fff; z-index: 200; font-weight: 500; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18); }
+#msg.msg-ok { background: #15803d; }
+#msg.msg-error { background: #b91c1c; }
+#login { max-width: 340px; margin: 12vh auto; display: flex; flex-direction: column; gap: 12px; padding: 28px 26px; }
+#login h2 { margin: 0; text-align: center; color: #0f172a; }
+#login .login-sub { margin: -6px 0 6px; text-align: center; font-size: 13px; color: #64748b; }
+#login button { margin-top: 4px; }
 .hide { display: none !important; }
 .tag { font-size: 12px; background: #e2e8f0; color: #334155; padding: 2px 8px; border-radius: 10px; }
 
@@ -205,12 +210,12 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 
 /* Estado: Disponible / Habilitada (círculo a la derecha, fondo verde) */
 .status-switch.is-available {
-  background-color: #16a34a;
+  background-color: #15803d;
   justify-content: flex-start;
   padding-left: 14px;
 }
 .status-switch.is-available:hover {
-  background-color: #15803d;
+  background-color: #166534;
 }
 .status-switch.is-available .switch-knob {
   left: 118px;
@@ -218,12 +223,12 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 
 /* Estado: Mantenimiento (círculo a la izquierda, fondo ámbar) */
 .status-switch.is-maintenance {
-  background-color: #d97706;
+  background-color: #b45309;
   justify-content: flex-end;
   padding-right: 12px;
 }
 .status-switch.is-maintenance:hover {
-  background-color: #b45309;
+  background-color: #92400e;
 }
 .status-switch.is-maintenance .switch-knob {
   left: 4px;
@@ -286,7 +291,7 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 .kpi-card .kpi-label { font-size: 12.5px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; }
 .kpi-card .kpi-value { display: block; font-size: 24px; font-weight: 700; color: #0f172a; margin-top: 6px; }
 .kpi-card .kpi-sub { font-size: 12px; color: #64748b; margin-top: 4px; }
-.kpi-card.kpi-warn .kpi-value { color: #d97706; }
+.kpi-card.kpi-warn .kpi-value { color: #b45309; }
 .kpi-card.kpi-ok .kpi-value { color: #16a34a; }
 
 /* Atajos de fecha y barras de distribución financiera */
@@ -364,3 +369,81 @@ td button { height: 30px; padding: 0 10px; font-size: 13px; margin-right: 4px; }
 .room-num { font-size: 16px; font-weight: 700; color: #0f172a; }
 .room-type { font-size: 13px; color: #475569; text-transform: capitalize; }
 .room-price { font-size: 13px; font-weight: 600; color: #1e293b; margin-top: 2px; }
+
+/* ===== Capacidad de interacción (ISO/IEC 25010 · ISO 9241-110 · WCAG 2.1 AA) ===== */
+
+/* Foco visible en todo elemento operable con teclado (WCAG 2.4.7) */
+a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+nav a:focus-visible { outline-color: #93c5fd; outline-offset: -2px; }
+#main:focus, #main:focus-visible { outline: none; }
+
+/* Enlace para saltar la navegación (WCAG 2.4.1) */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 300;
+  background: #0f172a;
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.skip-link:focus { top: 12px; }
+
+/* Etiqueta de un grupo de controles */
+.field-label { font-size: 12px; font-weight: 600; color: #475569; margin: 0 0 4px 1px; }
+.pay-extra .field label { margin-bottom: 2px; }
+
+/* Botón con una operación en curso: evita el doble envío y lo comunica */
+button[aria-busy="true"] { cursor: progress; opacity: 0.7; }
+
+/* Usuario y rol de la sesión activa */
+.sesion {
+  margin: auto 12px 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sesion:empty { display: none; }
+.sesion-nombre { font-size: 13.5px; font-weight: 600; color: #f8fafc; }
+.sesion-rol { font-size: 12px; color: #94a3b8; }
+.sesion + #out { margin-top: 0; }
+
+/* Pantallas pequeñas: el menú pasa a una barra superior desplazable */
+@media (max-width: 760px) {
+  nav {
+    position: sticky;
+    top: 0;
+    inset: auto;
+    width: 100%;
+    z-index: 50;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid #1e293b;
+  }
+  nav h1 { margin: 0 8px 0 4px; padding: 0; border: 0; font-size: 17px; }
+  nav h1::after { display: none; }
+  #menu { flex-direction: row; }
+  nav a { margin: 0 2px; padding: 8px 10px; white-space: nowrap; }
+  .sesion { display: none; }
+  #out { margin: 0 0 0 auto; padding-top: 8px; border-top: 0; }
+  main { margin-left: 0; padding: 18px 14px; }
+  .form-grid-3, .form-grid-4 { grid-template-columns: 1fr; }
+  .pay-grid { grid-template-columns: 1fr; }
+}
+
+/* Respeta la preferencia del sistema de reducir animaciones (WCAG 2.3.3) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

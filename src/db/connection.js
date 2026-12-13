@@ -5,7 +5,7 @@ export function hashPassword(password, salt = randomBytes(16).toString('hex')) {
   return `${salt}:${scryptSync(password, salt, 32).toString('hex')}`;
 }
 
-export function createConnection(file = process.env.DB_FILE || 'luxor.db') {
+export function createConnection(file = process.env.DB_FILE || 'hotel.db') {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON;');
   return db;

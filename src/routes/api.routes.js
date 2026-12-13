@@ -3,6 +3,8 @@ import { autenticarYAutorizar } from '../middlewares/auth.js';
 
 export function createApiHandler(S) {
   const rutas = [
+    ['GET', 'config', () => S.config.obtener()],
+    ['PUT', 'config', c => S.config.actualizar(c.b, c.u)],
     ['GET', 'huespedes', c => S.huespedes.listar(c.q)],
     ['GET', 'huespedes/consulta', c => S.huespedes.consultar(c.q)],
     ['GET', 'huespedes/:id', c => S.huespedes.obtener(+c.p.id)],
@@ -62,6 +64,9 @@ export function createApiHandler(S) {
       });
     });
 
+    // Rutas públicas (antes de autenticación)
+    if (ruta === 'config/publica' && req.method === 'GET') return json(200, S.config.obtenerPublica());
+    if (ruta === 'config/inicial' && req.method === 'POST') return json(201, S.config.inicializar(body));
     if (ruta === 'login' && req.method === 'POST') return json(200, S.auth.login(body));
 
     const { u, token } = autenticarYAutorizar(S.auth, req, ruta);

@@ -4,16 +4,17 @@ import { req } from './helpers.js';
 
 export function createUsuariosService(db, { get, all, log }, sesiones) {
   return {
-    listar: () => all('SELECT id,nombre,usuario,rol FROM usuarios'),
+    listar: () => all('SELECT id,nombre,usuario,rol,cargo FROM usuarios'),
     crear(d, u) {
       req(d, 'nombre', 'usuario', 'password', 'rol');
       if (String(d.password).length < 8) throw bad('La contraseña debe tener al menos 8 caracteres');
       if (!['administrador', 'recepcionista'].includes(d.rol)) throw bad('Rol inválido');
       if (get('SELECT 1 FROM usuarios WHERE usuario=?', d.usuario)) throw conflict('Usuario ya existe');
-      db.prepare('INSERT INTO usuarios (nombre,usuario,hash,rol) VALUES (?,?,?,?)')
-        .run(d.nombre, d.usuario, hashPassword(d.password), d.rol);
-      log(u.usuario, 'usuario.crear', d.usuario);
-      return get('SELECT id,nombre,usuario,rol FROM usuarios WHERE usuario=?', d.usuario);
+      const cargo = String(d.cargo ?? '').trim() || (d.rol === 'administrador' ? 'Administrador' : 'Recepcionista');
+      db.prepare('INSERT INTO usuarios (nombre,usuario,hash,rol,cargo) VALUES (?,?,?,?,?)')
+        .run(d.nombre, d.usuario, hashPassword(d.password), d.rol, cargo);
+      log(u.usuario, 'usuario.crear', `${d.usuario} (${cargo})`);
+      return get('SELECT id,nombre,usuario,rol,cargo FROM usuarios WHERE usuario=?', d.usuario);
     },
     rol(id, rol, u) {
       if (!['administrador', 'recepcionista'].includes(rol)) throw bad('Rol inválido');

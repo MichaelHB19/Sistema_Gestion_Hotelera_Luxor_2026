@@ -1,3 +1,5 @@
+import sea from 'node:sea';
+import { exec } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +9,22 @@ import { createServices } from './services.js';
 import { createApiHandler } from './routes/api.routes.js';
 import { AppError } from './errors.js';
 
-const PUBLIC = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
+const PUBLIC = sea.isSea() ? '' : join(fileURLToPath(new URL('.', import.meta.url)), '..', 'public');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+
+async function leerEstatico(rutaRelativa) {
+  if (sea.isSea()) {
+    const clave = rutaRelativa.replace(/\\/g, '/').replace(/^\/+/, '');
+    try {
+      return Buffer.from(sea.getAsset(clave));
+    } catch {
+      throw new AppError(404, 'No encontrado');
+    }
+  }
+  return readFile(join(PUBLIC, rutaRelativa)).catch(() => {
+    throw new AppError(404, 'No encontrado');
+  });
+}
 
 export function createApp(db) {
   const S = createServices(db);
@@ -20,9 +36,7 @@ export function createApp(db) {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       const f = normalize(url.pathname === '/' ? '/index.html' : url.pathname);
       if (f.includes('..')) throw new AppError(404, 'No encontrado');
-      const data = await readFile(join(PUBLIC, f)).catch(() => {
-        throw new AppError(404, 'No encontrado');
-      });
+      const data = await leerEstatico(f);
       res.writeHead(200, { 'content-type': TIPOS[extname(f)] ?? 'application/octet-stream' });
       res.end(data);
     } catch (e) {
@@ -34,11 +48,20 @@ export function createApp(db) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const esPrincipal = sea.isSea() || process.argv[1] === fileURLToPath(import.meta.url);
+
+if (esPrincipal) {
   const db = openDb();
-  seed(db);
+  if (process.argv.includes('--demo')) seed(db);
   programarRespaldo(db);
   const port = process.env.PORT || 3000;
-  createApp(db).listen(port, () => console.log(`Luxor PMS en http://localhost:${port}`));
+  createApp(db).listen(port, () => {
+    const url = `http://localhost:${port}`;
+    console.log(`Sistema Hotelero PMS activo en ${url}`);
+    console.log('No cierres esta ventana mientras uses el sistema.');
+    if (sea.isSea() && process.platform === 'win32') {
+      exec(`start "" "${url}"`);
+    }
+  });
   if (process.argv.includes('--respaldo')) console.log('Respaldo:', respaldar(db));
 }

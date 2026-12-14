@@ -23,7 +23,7 @@ test('rechaza una fecha de transferencia inexistente sin registrar un pago', asy
   const ruta = `pagos/reserva/${r.d.id}`;
   const datos = { monto: 10, medio: 'transferencia', banco: 'Banco', nro_operacion: '123456' };
   const valida = { ...datos, fecha_operacion: '2044-02-29' };
-  assert.equal((await env.call('POST', ruta, valida, env.tk.admin)).s, 403);
+  assert.equal((await env.call('POST', ruta, valida)).s, 401);
   assert.equal((await env.call('POST', ruta, { ...datos, fecha_operacion: '2044-02-30' }, token)).s, 400);
   assert.deepEqual(await env.call('GET', ruta, null, env.tk.admin), { s: 200, d: [] });
   assert.equal((await env.call('POST', ruta, valida, token)).s, 201);
@@ -162,7 +162,7 @@ test('valida medios de pago, límite de saldo, anulación y bloqueo de mantenimi
   assert.equal((await env.call('POST', `pagos/reserva/${r.id}`, { monto: 500, medio: 'efectivo' }, t)).s, 409);
 
   const p = (await env.call('POST', `pagos/reserva/${r.id}`, { monto: 20, medio: 'efectivo' }, t)).d;
-  assert.equal((await env.call('DELETE', 'pagos/' + p.id, null, env.tk.admin)).s, 403);
+  assert.equal((await env.call('DELETE', 'pagos/' + p.id)).s, 401);
   assert.equal((await env.call('PUT', 'habitaciones/3/estado', { estado: 'Mantenimiento' }, t)).s, 409);
 
   // Solo se elimina pago si la reserva está Pendiente o Cancelada

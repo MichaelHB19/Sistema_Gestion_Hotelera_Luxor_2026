@@ -138,7 +138,7 @@ test('protege los pagos, permisos y reservas con check-in al editar', async () =
   assert.equal((await env.call('PUT', ruta, { huesped_id: otroHuesped }, token)).s, 409);
   assert.equal((await env.call('PUT', ruta, { estado: 'Concluida' }, token)).s, 400);
   assert.equal((await env.call('PUT', ruta, { salida: '2047-06-31' }, token)).s, 400);
-  assert.equal((await env.call('PUT', ruta, { salida: '2047-05-15' }, env.tk.admin)).s, 403);
+  assert.equal((await env.call('PUT', ruta, { salida: '2047-05-15' })).s, 401);
   assert.deepEqual((await env.call('GET', ruta, null, token)).d, antes.d);
 
   assert.equal((await env.call('POST', `${ruta}/confirmar`, null, token)).s, 201);

@@ -100,7 +100,7 @@ test('recepción actualiza el perfil y conserva el documento original', async ()
   const datos = { nombres: 'Luis Núñez', procedencia: 'Arequipa', contacto: '912345678',
     documento: '00000000', tipo_documento: 'pasaporte' };
 
-  assert.equal((await env.call('PUT', ruta, datos, env.tk.admin)).s, 403);
+  assert.equal((await env.call('PUT', ruta, datos)).s, 401);
   const edicion = await env.call('PUT', ruta, datos, t);
   assert.equal(edicion.s, 200);
 

@@ -1,21 +1,22 @@
-import { $, api, esRecep, esc, msg, table, form, tiposDocumento } from '../api.js';
-
-const opcionesDocumento = Object.entries(tiposDocumento)
-  .map(([tipo, etiqueta]) => `<option value="${tipo}">${esc(etiqueta)}</option>`).join('');
-
-const tablaH = hs => table([
-  ['Nombres', r => esc(r.nombres)],
-  ['Apellidos', r => esc(r.apellidos ?? 'Sin registrar')],
-  ['Tipo de documento', r => esc(tiposDocumento[r.tipo_documento] ?? 'Sin tipo registrado')],
-  ['Documento de Identidad', r => esc(r.documento)],
-  ['Departamento', r => esc(r.procedencia)],
-  ['Contacto', r => esc(r.contacto)],
-  ['Acciones', r => `<button class="sec" data-detalle-huesped="${r.id}">Ver ficha</button>
-    <button class="sec" data-hist="${r.id}">Historial</button>
-    ${esRecep() ? `<button class="sec" data-editar-huesped="${r.id}">Editar</button>` : ''}`],
-], hs);
+import { $, api, puedeOperar, esc, msg, table, form, obtenerMapaDocumentos } from '../api.js';
 
 export async function renderHuespedes(el) {
+  const tiposDocumento = obtenerMapaDocumentos();
+  const opcionesDocumento = Object.entries(tiposDocumento)
+    .map(([tipo, etiqueta]) => `<option value="${tipo}">${esc(etiqueta)}</option>`).join('');
+
+  const tablaH = hs => table([
+    ['Nombres', r => esc(r.nombres)],
+    ['Apellidos', r => esc(r.apellidos ?? 'Sin registrar')],
+    ['Tipo de documento', r => esc(tiposDocumento[r.tipo_documento] ?? 'Sin tipo registrado')],
+    ['Documento de Identidad', r => esc(r.documento)],
+    ['Departamento', r => esc(r.procedencia)],
+    ['Contacto', r => esc(r.contacto)],
+    ['Acciones', r => `<button class="sec" data-detalle-huesped="${r.id}">Ver ficha</button>
+      <button class="sec" data-hist="${r.id}">Historial</button>
+      ${puedeOperar() ? `<button class="sec" data-editar-huesped="${r.id}">Editar</button>` : ''}`],
+  ], hs);
+
   let huespedes = [];
   el.innerHTML = `
     <div class="page-header">
@@ -23,7 +24,7 @@ export async function renderHuespedes(el) {
       <p>Registra nuevos clientes o consulta su ficha de contacto e historial de estancias.</p>
     </div>
 
-    ${esRecep() ? `<section class="card">
+    ${puedeOperar() ? `<section class="card">
       <h3 class="section-title">Registrar nuevo huésped</h3>
       <div class="form-grid-3">
         <div class="field">
@@ -181,7 +182,7 @@ export async function renderHuespedes(el) {
       });
       return;
     }
-    if (editarHuesped && esRecep()) {
+    if (editarHuesped && puedeOperar()) {
       const huesped = huespedes.find(h => h.id === Number(editarHuesped));
       if (huesped) abrirEdicion(huesped, e.target);
       return;

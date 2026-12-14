@@ -1,4 +1,4 @@
-import { api, esRecep, esc, money, msg, table, form, state } from '../api.js';
+import { api, puedeOperar, esc, money, msg, table, form, state } from '../api.js';
 
 const badgeEstado = estado => {
   const clase = estado === 'Disponible'
@@ -17,7 +17,7 @@ export async function renderHabitaciones(el) {
       <p>Administra el inventario de cuartos, tarifas y disponibilidad operativa.</p>
     </div>
 
-    ${esRecep() ? `<section class="card">
+    ${puedeOperar() ? `<section class="card">
       <h3 class="section-title">Registrar nueva habitación</h3>
       <div class="form-grid-3">
         <div class="field">
@@ -27,14 +27,11 @@ export async function renderHabitaciones(el) {
         <div class="field">
           <label for="tipo">Tipo de habitación</label>
           <select id="tipo">
-            <option value="matrimonial">Matrimonial</option>
-            <option value="doble">Doble</option>
-            <option value="triple">Triple</option>
-            <option value="familiar">Familiar</option>
+            ${(state.config.tipos_habitacion ?? []).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
           </select>
         </div>
         <div class="field">
-          <label for="precio">Tarifa por noche (S/)</label>
+          <label for="precio">Tarifa por noche (${esc(state.config.moneda)})</label>
           <input id="precio" type="number" step="0.01" placeholder="Precio">
         </div>
         <div class="form-actions">
@@ -52,7 +49,7 @@ export async function renderHabitaciones(el) {
           ['Precio', r => money(r.precio)],
           ['Estado', r => badgeEstado(r.estado)],
           ['Disponibilidad', r => {
-            if (!esRecep() || r.estado === 'Ocupada') return '';
+            if (!puedeOperar() || r.estado === 'Ocupada') return '';
             const enMant = r.estado === 'Mantenimiento';
             const siguienteEstado = enMant ? 'Disponible' : 'Mantenimiento';
             const textoTest = enMant ? 'Habilitar' : 'Mantenimiento';

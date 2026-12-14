@@ -25,10 +25,14 @@ export async function renderUsuarios(el) {
 
     ${!esRecep() ? `<section class="card">
       <h3 class="section-title">Registrar nuevo usuario</h3>
-      <div class="form-grid-4">
+      <div class="form-grid-3">
         <div class="field">
           <label for="nombre">Nombre completo</label>
-          <input id="nombre" placeholder="Nombre">
+          <input id="nombre" placeholder="Ej. Carlos Díaz">
+        </div>
+        <div class="field">
+          <label for="cargo">Cargo / Puesto</label>
+          <input id="cargo" placeholder="Ej. Recepcionista noche, Gerente...">
         </div>
         <div class="field">
           <label for="usuario">Usuario de acceso</label>
@@ -39,10 +43,10 @@ export async function renderUsuarios(el) {
           <input id="password" type="password" placeholder="Contraseña (8+)">
         </div>
         <div class="field">
-          <label for="rol">Rol asignado</label>
+          <label for="rol">Nivel de permisos</label>
           <select id="rol">
-            <option value="recepcionista">recepcionista</option>
-            <option value="administrador">administrador</option>
+            <option value="recepcionista">Operativo (Recepción y reservas)</option>
+            <option value="administrador">Administrador (Acceso total)</option>
           </select>
         </div>
         <div class="form-actions">
@@ -52,12 +56,13 @@ export async function renderUsuarios(el) {
     </section>` : ''}
 
     <section class="card">
-      <h3 class="section-title">Usuarios y roles</h3>
+      <h3 class="section-title">Usuarios y cargos</h3>
       <div class="results-box">
         ${table([
           ['Usuario', r => `<strong>${esc(r.usuario)}</strong>`],
           ['Nombre', r => esc(r.nombre)],
-          ['Rol', r => badgeRol(r.rol)],
+          ['Cargo', r => esc(r.cargo || (r.rol === 'administrador' ? 'Administrador' : 'Recepcionista'))],
+          ['Permisos', r => badgeRol(r.rol)],
           ['Acciones', r => !esRecep() ? `<button class="red" data-del="${r.id}">Eliminar</button>` : ''],
         ], us)}
       </div>
@@ -95,7 +100,7 @@ export async function renderUsuarios(el) {
   });
 
   el.querySelector('#btn-crear-usuario')?.addEventListener('click', async () => {
-    await api('POST', 'usuarios', form(['nombre', 'usuario', 'password', 'rol']));
+    await api('POST', 'usuarios', form(['nombre', 'cargo', 'usuario', 'password', 'rol']));
     msg('Guardado');
     state.onRefresh();
   });

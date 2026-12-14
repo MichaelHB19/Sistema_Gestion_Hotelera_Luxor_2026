@@ -1,4 +1,4 @@
-import { $, api, esRecep, esc, money, msg, table, tiposDocumento } from '../api.js';
+import { $, api, puedeOperar, esc, money, msg, table, obtenerMapaDocumentos, state } from '../api.js';
 
 let pago = null;
 let pagoMedio = 'efectivo';
@@ -10,9 +10,20 @@ function selMedio(m) {
     b.classList.toggle('active', b.dataset.medio === m);
     b.setAttribute('aria-pressed', String(b.dataset.medio === m));
   });
-  $('#pago-extra').classList.toggle('hide', m === 'efectivo');
-  if (m === 'yape' && !$('#pago-banco').value) $('#pago-banco').value = 'Yape';
-  if (m === 'transferencia' && $('#pago-banco').value === 'Yape') $('#pago-banco').value = '';
+  const cfgMedio = (state.config.medios_pago ?? []).find(x => x.id === m);
+  const requiereDetalle = cfgMedio ? cfgMedio.requiere_detalle : m !== 'efectivo';
+  $('#pago-extra').classList.toggle('hide', !requiereDetalle);
+  const box = $('#pago-destino-box');
+  if (requiereDetalle && cfgMedio) {
+    const esTel = ['yape', 'plin'].includes(cfgMedio.id);
+    box.innerHTML = `
+      <div style="font-weight:600; color:#0f172a; margin-bottom:2px;">Destino: ${esc(cfgMedio.nombre)}</div>
+      ${cfgMedio.titular ? `<div style="color:#334155;"><strong>Titular:</strong> ${esc(cfgMedio.titular)}</div>` : ''}
+      ${cfgMedio.cuenta ? `<div style="color:#334155;"><strong>${esTel ? 'Teléfono' : 'N° de cuenta'}:</strong> ${esc(cfgMedio.cuenta)}</div>` : ''}
+    `;
+  } else {
+    box.innerHTML = '';
+  }
 }
 
 function cerrarPago() {
@@ -39,13 +50,16 @@ function atraparFoco(e) {
 
 function abrirPago(id, saldo, actualizar) {
   pago = { id, actualizar, origen: document.activeElement };
+  const medios = state.config.medios_pago ?? [{ id: 'efectivo', nombre: 'Efectivo', requiere_detalle: false }];
+  $('#pago-medios').innerHTML = medios.map((m, idx) =>
+    `<button type="button" data-medio="${esc(m.id)}" class="${idx === 0 ? 'active' : ''}" aria-pressed="${idx === 0}">${esc(m.nombre)}</button>`
+  ).join('');
   $('#pago-titulo').textContent = `Registrar pago — Reserva #${id}`;
   $('#pago-saldo-info').textContent = `Saldo pendiente: ${money(saldo)}`;
   $('#pago-monto').value = Number(saldo).toFixed(2);
-  $('#pago-banco').value = '';
   $('#pago-fecha').value = new Date().toISOString().slice(0, 10);
   $('#pago-op').value = '';
-  selMedio('efectivo');
+  selMedio(medios[0].id);
   $('#modal-bg').classList.remove('hide');
   $('#pago-monto').focus();
   $('#pago-monto').select();
@@ -70,8 +84,11 @@ function initModalPago() {
     const pendiente = pago;
     if (!pendiente) return;
     const d = { monto: $('#pago-monto').value, medio: pagoMedio };
-    if (pagoMedio !== 'efectivo') {
-      d.banco = $('#pago-banco').value;
+    const cfgMedio = (state.config.medios_pago ?? []).find(x => x.id === pagoMedio);
+    if (cfgMedio ? cfgMedio.requiere_detalle : pagoMedio !== 'efectivo') {
+      d.banco = cfgMedio
+        ? [cfgMedio.nombre, cfgMedio.cuenta, cfgMedio.titular].filter(Boolean).join(' · ')
+        : pagoMedio;
       d.fecha_operacion = $('#pago-fecha').value;
       d.nro_operacion = $('#pago-op').value;
     }
@@ -95,7 +112,7 @@ const badgeReserva = estado => {
 const acciones = r => {
   const ver = `<button class="sec" data-ver="${r.id}">Ver pagos</button>`;
   const detalle = `<button class="sec" data-detalle-reserva="${r.id}">Ver reserva</button>`;
-  if (!esRecep()) return detalle + ver;
+  if (!puedeOperar()) return detalle + ver;
   return ({
     Pendiente: `<button data-act="reservas/${r.id}/confirmar">Confirmar</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>`,
     Confirmada: r.editable ? `<button data-act="checkin/${r.id}">Check-in</button><button class="red" data-act="reservas/${r.id}/cancelar">Cancelar</button>` : '',
@@ -115,10 +132,12 @@ const opciones = (items, actual) => items.map(([valor, etiqueta]) =>
 const nombreCompleto = h => h.apellidos ? `${h.nombres} ${h.apellidos}` : h.nombres;
 
 function camposReserva(huespedes, habitaciones, r = {}, prefijo = '') {
+  const tiposDocumento = obtenerMapaDocumentos();
   const hs = huespedes.map(h => [
     h.id, `${nombreCompleto(h)} (${tiposDocumento[h.tipo_documento] ?? 'Documento'} ${h.documento})`,
   ]);
   const hb = habitaciones.map(h => [h.id, `${h.numero} ${h.tipo} ${money(h.precio)}`]);
+  const origenes = (state.config.origenes_reserva ?? ['directo', 'booking', 'airbnb']).map(o => [o, o]);
   return `
     <div class="field"><label for="${prefijo}huesped_id">Huésped</label>
       <select id="${prefijo}huesped_id" name="huesped_id" required ${r.pagado > 0 ? 'disabled' : ''}>${opciones(hs, r.huesped_id)}</select></div>
@@ -133,8 +152,8 @@ function camposReserva(huespedes, habitaciones, r = {}, prefijo = '') {
     <div class="field"><label for="${prefijo}tipo_estadia">Tipo de estadía</label>
       <select id="${prefijo}tipo_estadia" name="tipo_estadia">${opciones([['noche', 'noche'], ['horas', 'horas']], r.tipo_estadia)}</select></div>
     <div class="field"><label for="${prefijo}origen">Origen</label>
-      <select id="${prefijo}origen" name="origen">${opciones([['directo', 'directo'], ['booking', 'booking'], ['airbnb', 'airbnb']], r.origen)}</select></div>
-    <div class="field"><label for="${prefijo}comision">Comisión (S/)</label>
+      <select id="${prefijo}origen" name="origen">${opciones(origenes, r.origen)}</select></div>
+    <div class="field"><label for="${prefijo}comision">Comisión (${esc(state.config.moneda)})</label>
       <input id="${prefijo}comision" name="comision" type="number" step="any" value="${esc(r.comision ?? 0)}"></div>`;
 }
 
@@ -150,7 +169,7 @@ export async function renderReservas(el) {
       <p>Gestiona el calendario de alojamiento, check-in, check-out y pagos asociados.</p>
     </div>
 
-    ${esRecep() ? `<form id="form-crear-reserva" class="card">
+    ${puedeOperar() ? `<form id="form-crear-reserva" class="card">
       <h3 class="section-title">Nueva reserva</h3>
       <div class="form-grid-4">
         ${camposReserva(hs, hb)}

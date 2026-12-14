@@ -1,4 +1,4 @@
-import { api, esRecep, esc, money, msg, table } from '../api.js';
+import { api, puedeOperar, esc, money, msg, table, obtenerMapaMedios, state } from '../api.js';
 
 const badgeMedio = medio => {
   const m = String(medio ?? '').toLowerCase();
@@ -13,6 +13,10 @@ const badgeMedio = medio => {
 };
 
 export async function renderPagos(el) {
+  const mediosMap = obtenerMapaMedios();
+  const opcionesMedios = (state.config.medios_pago ?? [])
+    .map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join('');
+
   el.innerHTML = `
     <div class="page-header">
       <h2>Pagos</h2>
@@ -38,9 +42,7 @@ export async function renderPagos(el) {
           <label for="filtro-pago-medio">Medio</label>
           <select id="filtro-pago-medio" name="medio">
             <option value="">Todos</option>
-            <option value="efectivo">Efectivo</option>
-            <option value="transferencia">Transferencia</option>
-            <option value="yape">Yape</option>
+            ${opcionesMedios}
           </select>
         </div>
         <button>Filtrar</button>
@@ -64,7 +66,7 @@ export async function renderPagos(el) {
     ['Fecha', p => esc(p.fecha)],
     ['Huésped', p => esc(p.huesped)],
     ['Reserva', p => `<strong>#${p.reserva_id}</strong>`],
-    ['Medio', p => badgeMedio(p.medio)],
+    ['Medio', p => badgeMedio(mediosMap[p.medio] ?? p.medio)],
     ['Monto', p => `<strong>${money(p.monto)}</strong>`],
     ['Acciones', p => `<button class="sec" data-pago="${p.id}">Ver pago</button>`],
   ];
@@ -89,14 +91,14 @@ export async function renderPagos(el) {
   lista.addEventListener('click', e => {
     const p = pagos.find(item => item.id === Number(e.target.dataset.pago));
     if (!p) return;
-    const puedeEliminar = esRecep() && ['Pendiente', 'Cancelada'].includes(p.estado_reserva);
+    const puedeEliminar = puedeOperar() && ['Pendiente', 'Cancelada'].includes(p.estado_reserva);
     detalle.innerHTML = `<section class="card" aria-labelledby="titulo-detalle-pago">
       <h3 id="titulo-detalle-pago" class="section-title" tabindex="-1">Detalle del Pago #${p.id}</h3>
       <dl class="detail-grid">
         <div class="detail-item"><dt>Reserva</dt><dd>#${p.reserva_id} · ${esc(p.estado_reserva)}</dd></div>
         <div class="detail-item"><dt>Huésped</dt><dd>${esc(p.huesped)}</dd></div>
         <div class="detail-item"><dt>Fecha</dt><dd>${esc(p.fecha)}</dd></div>
-        <div class="detail-item"><dt>Medio y monto</dt><dd>${badgeMedio(p.medio)} · <strong>${money(p.monto)}</strong></dd></div>
+        <div class="detail-item"><dt>Medio y monto</dt><dd>${badgeMedio(mediosMap[p.medio] ?? p.medio)} · <strong>${money(p.monto)}</strong></dd></div>
         <div class="detail-item"><dt>Registrado por</dt><dd>${esc(p.registrado_por ?? 'Sin responsable registrado')}</dd></div>
         <div class="detail-item"><dt>Banco</dt><dd>${esc(p.banco || '—')}</dd></div>
         <div class="detail-item"><dt>N.º de operación</dt><dd>${esc(p.nro_operacion || '—')}</dd></div>

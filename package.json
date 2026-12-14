@@ -1,12 +1,16 @@
 {
-  "name": "hotel-luxor",
-  "version": "1.0.0",
-  "description": "Primera version del sistema de gestion hotelera del hotel Luxor",
+  "name": "sistema-gestion-hotelera-pms",
+  "version": "3.0.0",
+  "description": "Plantilla configurable de sistema de gestión hotelera (PMS) personalizable por establecimiento",
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test \"test/*.test.js\""
+    "start:demo": "node src/server.js --demo",
+    "test": "node --test \"test/*.test.js\"",
+    "build:exe": "node scripts/build-exe.js"
   },
   "license": "MIT"
 }

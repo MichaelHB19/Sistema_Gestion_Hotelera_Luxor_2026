@@ -11,7 +11,7 @@ Aplicación web portable y parametrizable para la administración operativa y fi
 
 </div>
 
-> **Nota sobre versiones y etiquetas (Tags):** La rama `main` (`v3.0.0`) contiene la versión final generalizable del sistema, empaquetable como ejecutable portable para cualquier establecimiento hotelero, desarrollada para los cursos de teoría de **Gestión de Proyectos de Software** y **Calidad de Software**. Si desea revisar el código correspondiente al entregable específico del curso **Laboratorio de Calidad de Software**, seleccione la etiqueta **[`v2.1.0`](../../tree/v2.1.0)** en el selector de ramas/tags de GitHub.
+> **Nota sobre versiones y etiquetas (Tags):** La rama `main` ([`v3.0.0`](../../tree/v3.0.0)) contiene la versión final generalizable del sistema, empaquetable como ejecutable portable para cualquier establecimiento hotelero, desarrollada para los cursos de teoría de **Gestión de Proyectos de Software** y **Calidad de Software**. Si desea revisar el código correspondiente al entregable específico del curso **Laboratorio de Calidad de Software**, seleccione la etiqueta **[`v2.1.0`](../../tree/v2.1.0)** en el selector de ramas/tags de GitHub.
 
 Aplicación web de gestión operativa y administrativa (**Property Management System**) diseñada como una plantilla comercializable y adaptable a cualquier hotel, hostal o alojamiento sin necesidad de modificar el código fuente.
 
